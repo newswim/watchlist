@@ -14,5 +14,5 @@
     "playwright-report/**",
     "test-results/**"
   ],
-  "jsPlugins": ["./tooling/spacing.mjs"]
+  "jsPlugins": ["./tooling/spacing.ts"]
 }

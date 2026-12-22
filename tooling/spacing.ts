@@ -1,3 +1,7 @@
+import { definePlugin, type ESTree as AST } from "@oxlint/plugins";
+
+type Statement = AST.Program["body"][number];
+
 const declarations = new Set([
   "ClassDeclaration",
   "FunctionDeclaration",
@@ -9,7 +13,7 @@ const declarations = new Set([
   "ExportAllDeclaration",
 ]);
 
-function isDeclaration(node) {
+function isDeclaration(node: Statement) {
   if (declarations.has(node.type)) return true;
   return (
     node.type === "VariableDeclaration" &&
@@ -20,12 +24,12 @@ function isDeclaration(node) {
   );
 }
 
-function separate(previous, current) {
+function separate(previous: Statement, current: Statement) {
   if (previous.type === "ImportDeclaration") return current.type !== "ImportDeclaration";
   return isDeclaration(previous) || isDeclaration(current);
 }
 
-export default {
+export default definePlugin({
   meta: { name: "spacing" },
   rules: {
     declarations: {
@@ -33,7 +37,7 @@ export default {
       create(context) {
         const source = context.sourceCode;
 
-        function check({ body }) {
+        function check({ body }: AST.Program | AST.BlockStatement | AST.TSModuleBlock) {
           for (let i = 1; i < body.length; i++) {
             const previous = body[i - 1];
             const statement = body[i];
@@ -58,4 +62,4 @@ export default {
       },
     },
   },
-};
+});

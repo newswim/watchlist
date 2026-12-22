@@ -19,7 +19,7 @@ export default defineConfig({
     },
     {
       command:
-        "node --import tsx --import ./tests/connected.ts node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4330",
+        "node --import ./tests/connected.ts node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4330",
       port: 4330,
       env: {
         PORT: "4330",
