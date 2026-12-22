@@ -1,3 +1,5 @@
+import type { Details } from "./catalog.ts";
+import pLimit from "p-limit";
 import type { Command, Snapshot } from "./model.ts";
 
 export type ClientConfig = { url: string; pk: string } | null;
@@ -39,8 +41,22 @@ async function createAPI(config: ClientConfig) {
     return r;
   }
 
+  const lookups = new Map<string, { until: number; result: Promise<Details> }>();
+  const limit = pLimit(4);
   return {
     client,
+    details(id: string): Promise<Details> {
+      const hit = lookups.get(id);
+      if (hit && hit.until > Date.now()) return hit.result;
+      const result = limit(async (): Promise<Details> => {
+        if (!client) return (await import("./preview")).preview("title/" + id) as Details;
+        return (await request("title/" + id)).json();
+      });
+      lookups.set(id, { until: Date.now() + 3600000, result });
+      if (lookups.size > 1000) lookups.delete(lookups.keys().next().value!);
+      void result.catch(() => lookups.delete(id));
+      return result;
+    },
     async get<T>(path: string): Promise<T> {
       return client
         ? (await request(path)).json()

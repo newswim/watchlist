@@ -72,3 +72,35 @@ export function normalize(r?: z.infer<typeof listings>, checked = Date.now()): A
     link: r?.link?.startsWith("https://www.themoviedb.org/") ? r.link : undefined,
   };
 }
+
+const certificate = z.object({ certification: z.string(), type: z.number() });
+const releases = z.object({ iso_3166_1: z.string(), release_dates: z.array(certificate) });
+const tvRating = z.object({ iso_3166_1: z.string(), rating: z.string() });
+
+export const detailsResponse = result.omit({ media_type: true }).extend({
+  vote_average: z.number().min(0).max(10).nullish(),
+  vote_count: z.number().nullish(),
+  release_dates: z.object({ results: z.array(releases) }).optional(),
+  content_ratings: z.object({ results: z.array(tvRating) }).optional(),
+});
+
+export function details(
+  data: z.infer<typeof detailsResponse>,
+  kind: Title["type"],
+  country: string,
+) {
+  const film = data.release_dates?.results
+    .find((r) => r.iso_3166_1 === country)
+    ?.release_dates.filter((d) => d.certification.trim());
+  const classification =
+    kind === "movie"
+      ? (film?.find((d) => d.type === 3) ?? film?.[0])?.certification
+      : data.content_ratings?.results.find((r) => r.iso_3166_1 === country)?.rating;
+  return {
+    title: titles([{ ...data, media_type: kind }])[0],
+    classification: classification?.trim() || undefined,
+    score: data.vote_count && data.vote_average != null ? data.vote_average : undefined,
+  };
+}
+
+export type Details = ReturnType<typeof details>;

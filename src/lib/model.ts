@@ -17,7 +17,15 @@ export const title = z.object({
   overview: text,
 });
 
-const item = title.extend({ note: text, tier });
+const watchedOn = z.iso.date().nullable();
+
+const item = title.extend({ note: text, tier, watchedOn: watchedOn.optional() });
+
+const importedFilm = title.extend({ type: z.literal("movie"), watchedOn: watchedOn.optional() });
+
+export type ImportedFilm = z.infer<typeof importedFilm>;
+
+export const inQueue = (i: Item) => i.watchedOn === undefined;
 
 export const region = z.string().regex(/^[A-Z]{2}$/);
 
@@ -29,6 +37,9 @@ export const list = z.object({
 
 export const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), title, note: text }),
+  z.object({ action: z.literal("watch"), key: text, date: watchedOn, note: text }),
+  z.object({ action: z.literal("restore"), key: text, note: text }),
+  z.object({ action: z.literal("import"), films: z.array(importedFilm).min(1).max(1000) }),
   z.object({ action: z.literal("edit"), key: text, note: text }),
   z.object({ action: z.literal("tier"), key: text, tier }),
   z.object({
@@ -70,6 +81,15 @@ export const key = (t: Title) => t.type + "-" + t.id;
 export function change(doc: List, c: Command): List {
   const { items } = doc;
   if (c.action === "preferences") return { ...doc, country: c.country, services: c.services };
+  if (c.action === "import") {
+    const seen = new Set(items.map(key));
+    const additions = c.films.flatMap((film): Item[] => {
+      if (seen.has(key(film))) return [];
+      seen.add(key(film));
+      return [{ ...film, tier: "Medium", note: "" }];
+    });
+    return { ...doc, items: [...items, ...additions] };
+  }
   if (c.action === "add")
     return items.some((i) => key(i) === key(c.title))
       ? doc
@@ -81,6 +101,15 @@ export function change(doc: List, c: Command): List {
   if (!target) return doc;
   const rest = items.filter((i) => i !== target);
   switch (c.action) {
+    case "watch":
+    case "restore": {
+      const updated = {
+        ...target,
+        note: c.note,
+        watchedOn: c.action === "watch" ? c.date : undefined,
+      };
+      return { ...doc, items: items.map((i) => (i === target ? updated : i)) };
+    }
     case "remove":
       return { ...doc, items: rest };
     case "edit":
@@ -91,7 +120,8 @@ export function change(doc: List, c: Command): List {
     case "tier":
       return { ...doc, items: [...rest, { ...target, tier: c.tier }] };
     case "move": {
-      const group = items.filter((i) => i.tier === target.tier);
+      if (!inQueue(target)) return doc;
+      const group = items.filter((i) => inQueue(i) && i.tier === target.tier);
       const swap = group[group.indexOf(target) + c.by];
       return swap
         ? {

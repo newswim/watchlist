@@ -17,6 +17,9 @@ import {
 } from "effect/http";
 import { z } from "zod";
 import {
+  type Details,
+  detailsResponse,
+  details as normalizeDetails,
   type RegionOption,
   normalize,
   offersResponse,
@@ -96,6 +99,7 @@ export const makeLookup = Ef.fnUntraced(function* (load: (key: string) => Result
 export class Catalog extends Ctx.Service<
   Catalog,
   {
+    details(key: string): Result<Details>;
     search(query: string): Result<Title[]>;
     readonly regions: Result<RegionOption[]>;
     services(country: string): Result<Service[]>;
@@ -113,6 +117,21 @@ export class Catalog extends Ctx.Service<
             const data = yield* get(kind + "/" + id + "/watch/providers", offersResponse);
             return normalize(data.results[country], yield* Clock.currentTimeMillis);
           }),
+        );
+
+        const permits = yield* Semaphore.make(4);
+        const info = yield* Cache.makeWith(
+          (key: string) => {
+            const [kind, id, country] = key.split("-");
+            const type = kind === "movie" ? "movie" : "tv";
+            const extras = type === "movie" ? "release_dates" : "content_ratings";
+            return permits.withPermits(1)(
+              get(type + "/" + id + "?append_to_response=" + extras, detailsResponse).pipe(
+                Ef.map((data) => normalizeDetails(data, type, country)),
+              ),
+            );
+          },
+          { capacity: 2000, timeToLive: (exit) => (Exit.isSuccess(exit) ? day : 0) },
         );
 
         const search = Ef.fn("Catalog.search")(function* (query: string) {
@@ -138,7 +157,13 @@ export class Catalog extends Ctx.Service<
           return Array.from(new Map(all.map((s) => [s.id, s])).values());
         });
 
-        return Catalog.of({ lookup, search, regions, services });
+        return Catalog.of({
+          details: (key) => Cache.get(info, key),
+          lookup,
+          search,
+          regions,
+          services,
+        });
       }),
     );
   }
