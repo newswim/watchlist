@@ -60,7 +60,7 @@ export function ThemeToggle() {
 export function Logo() {
   return (
     <strong className="logo">
-      <i />
+      <i aria-hidden="true" />
       Watchlist
     </strong>
   );

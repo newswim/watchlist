@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { connect, type API, type ClientConfig } from "@/lib/api";
+import { Logo } from "./appearance";
 import { Shelf } from "./shelf";
 import { Login } from "./login";
 
@@ -20,31 +21,36 @@ export function WatchlistApp({ config }: { config: ClientConfig }) {
       active = false;
     };
   }, [config]);
+  const user = useSessionUser(api);
   if (failed) return <main role="alert">Could not load Watchlist. Reload to retry.</main>;
-  return api ? <Session api={api} /> : <main role="status">Loading watchlist…</main>;
-}
-function Session({ api }: { api: API }) {
-  const [user, setUser] = useState<string | null | undefined>(api.client ? undefined : "preview");
-  useEffect(() => {
-    const sub = api.client?.auth.onAuthStateChange((_, session) =>
-      setUser(session?.user.id ?? null),
+  if (!api || user === undefined)
+    return (
+      <main className="opening" role="status" aria-label="Opening Watchlist">
+        <Logo />
+      </main>
     );
-    const hide = () => {
-      if (api.client) setUser(undefined);
-    };
-    const restore = () => {
-      if (api.client)
-        void api.client.auth
-          .getSession()
-          .then(({ data }) => setUser(data.session?.user.id ?? null));
+  return user ? <Shelf key={user} api={api} /> : <Login api={api} />;
+}
+
+function useSessionUser(api: API | undefined) {
+  const [user, setUser] = useState<string | null>();
+  const auth = api?.client?.auth;
+  useEffect(() => {
+    if (!auth) return;
+    const { data } = auth.onAuthStateChange((_, session) => setUser(session?.user.id ?? null));
+    // Hide private lists in the back/forward cache without resetting a signed-out form.
+    const hide = () => setUser((current) => (current === null ? null : undefined));
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted)
+        void auth.getSession().then(({ data }) => setUser(data.session?.user.id ?? null));
     };
     window.addEventListener("pagehide", hide);
     window.addEventListener("pageshow", restore);
     return () => {
-      sub?.data.subscription.unsubscribe();
+      data.subscription.unsubscribe();
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restore);
     };
-  }, [api]);
-  return user === undefined ? null : user ? <Shelf key={user} api={api} /> : <Login api={api} />;
+  }, [auth]);
+  return api?.client === null ? "preview" : user;
 }

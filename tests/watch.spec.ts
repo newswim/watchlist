@@ -15,20 +15,29 @@ for (const mobile of [true, false]) {
       const row = p.locator("article").first();
       await expect(row).toBeVisible();
       const height = (await row.boundingBox())!.height;
+      const background = () =>
+        p.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor);
+      const light = await background();
       await p.emulateMedia({ colorScheme: "dark" });
       await expect(scheme).toHaveAttribute("aria-pressed", "true");
+      const dark = await background();
+      expect(dark).not.toBe(light);
       await scheme.click();
-      await expect(p.locator("html")).toHaveCSS("background-color", "rgb(250, 248, 242)");
+      await expect(p.locator("html")).toHaveCSS("background-color", light);
       await scheme.click();
       await density.click();
       await expect(row.locator(".poster")).toHaveCount(0);
       expect((await row.boundingBox())!.height).toBeLessThan(height * 0.75);
       await p.emulateMedia({ colorScheme: "light" });
       await p.reload();
-      await expect(p.locator("html")).toHaveCSS("background-color", "rgb(23, 25, 23)");
+      await expect(p.locator("html")).toHaveCSS("background-color", dark);
       await expect(density).toHaveAttribute("aria-pressed", "true");
       await row.locator(".entry").click();
-      await expect(p.locator("dialog")).toHaveCSS("background-color", "rgb(23, 25, 23)");
+      const surface = await p
+        .locator("section")
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      await expect(p.locator("dialog")).toHaveCSS("background-color", surface);
       await expect(p.locator("textarea")).toHaveValue(/Sam/);
       await button(p, "Close").click();
       await density.click();
@@ -170,26 +179,40 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
   await phone.close();
 });
 
-test("shows verification while sending and recovers after a rejected email request", async ({
-  page,
+test("initial HTML shows neither the loading message nor a login form before session resolution", async ({
+  request,
 }) => {
+  const response = await request.get("http://127.0.0.1:4330/");
+  expect(response.ok()).toBe(true);
+  const html = await response.text();
+  expect(html).not.toContain("Loading watchlist");
+  expect(html).not.toContain("Send sign-in email");
+});
+
+test("the email form stays in place until a sign-in request succeeds", async ({ page }) => {
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/auth/v1/otp*", async (route) => {
-    await waiting;
-    await route.fulfill({
-      status: 429,
-      json: {
-        code: "over_email_send_rate_limit",
-        message: "Please wait before requesting another email.",
-      },
-      headers: { "access-control-allow-origin": "http://127.0.0.1:4330" },
-    });
-  });
+  await page.route(
+    "**/auth/v1/otp*",
+    async (route) => {
+      await waiting;
+      await route.fulfill({
+        status: 429,
+        json: {
+          code: "over_email_send_rate_limit",
+          message: "Please wait before requesting another email.",
+        },
+        headers: { "access-control-allow-origin": "http://127.0.0.1:4330" },
+      });
+    },
+    { times: 1 },
+  );
   await page.goto("http://127.0.0.1:4330");
-  await page.getByLabel("Email address").fill("test@example.org");
+  const email = page.getByLabel("Email address");
+  const confirmation = page.getByRole("heading", { name: "Check your email" });
+  await email.fill("test@example.org");
   const pendingRequest = page.waitForRequest(
     (request) => request.method() === "POST" && new URL(request.url()).pathname === "/auth/v1/otp",
   );
@@ -198,15 +221,32 @@ test("shows verification while sending and recovers after a rejected email reque
     expect(new URL((await pendingRequest).url()).searchParams.get("redirect_to")).toBe(
       "http://127.0.0.1:4330/",
     );
-    await expect(page.getByRole("status")).toContainText("Sending");
-    await expect(page.getByRole("textbox")).toBeFocused();
-    await expect(button(page, "Sign in")).toBeDisabled();
+    await expect(button(page, "Sending…")).toBeDisabled();
+    await expect(email).toHaveValue("test@example.org");
+    await expect(email).not.toBeEditable();
+    await expect(confirmation).toHaveCount(0);
   } finally {
     release();
   }
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(/wait/i);
-  await expect(page.getByLabel("Email address")).toHaveValue("test@example.org");
-  await expect(button(page, "Send sign-in email")).toBeEnabled();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Too many sign-in requests");
+  await expect(confirmation).toHaveCount(0);
+  await expect(email).toHaveValue("test@example.org");
+  await expect(email).toBeEditable();
+
+  await page.route("**/auth/v1/otp*", (route) => route.abort(), { times: 1 });
+  await button(page, "Send sign-in email").click();
+  await expect(alert).toContainText("Check your connection");
+  await expect(confirmation).toHaveCount(0);
+  await expect(email).toHaveValue("test@example.org");
+
+  await button(page, "Send sign-in email").click();
+  await expect(confirmation).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("test@example.org");
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByLabel(/Sign-in code/)).toBeFocused();
+  await button(page, "Change email").click();
+  await expect(email).toHaveValue("test@example.org");
 });
 
 test("a clicked email link returns a session to the browser that opened it", async ({ page }) => {

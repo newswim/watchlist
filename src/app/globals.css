@@ -3,29 +3,47 @@ body {
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #171917;
-  --ink: #f5f1e7;
-  --muted: #b3b7ad;
-  --line: #373d37;
-  --red: #ff8b6b;
-  --hover: #2b302b;
-  --focus: #82d5ae;
-  --input: #212521;
-  --divider: #535951;
-  --included: #82d5ae;
+  --paper: #2b2933;
+  --surface: #34323e;
+  --ink: #e6dfd6;
+  --muted: #bfb6ba;
+  --line: #494653;
+  --divider: #595462;
+  --accent: #f1a98a;
+  --button: #e6a082;
+  --on-button: #39272a;
+  --button-hover: #f0b396;
+  --selected: #574044;
+  --selected-ink: #ffd2bd;
+  --hover: #45404c;
+  --focus: #aacec2;
+  --input: #302e39;
+  --included: #a2d1be;
+  --sky: #4a4968;
+  --horizon: #cd8674;
+  --shade: #16121f22;
 }
 :root {
   color-scheme: light;
-  --paper: #faf8f2;
-  --ink: #232822;
-  --muted: #646860;
-  --line: #dedfd5;
-  --red: #bd4024;
-  --hover: #edeae1;
-  --focus: #168573;
-  --input: #fffefa;
-  --divider: #afb1a8;
-  --included: #24654d;
+  --paper: #efeae1;
+  --surface: #f9f5ed;
+  --ink: #40383c;
+  --muted: #6f6261;
+  --line: #e2d9cc;
+  --divider: #d6cabc;
+  --accent: #99452f;
+  --button: #a64c34;
+  --on-button: #fff7ed;
+  --button-hover: #93432f;
+  --selected: #edd9ca;
+  --selected-ink: #823821;
+  --hover: #ebe2d6;
+  --focus: #377667;
+  --input: #fffbf3;
+  --included: #376853;
+  --sky: #d99476;
+  --horizon: #ffdb9f;
+  --shade: #6138190d;
   --serif: "Newsreader Variable", Georgia, serif;
   background: var(--paper);
   color: var(--ink);
@@ -79,14 +97,14 @@ textarea {
   background: var(--input);
 }
 button.primary {
-  background: #b83d22;
-  color: white;
+  background: var(--button);
+  color: var(--on-button);
   padding: 14px 22px;
   font-size: 15px;
   font-weight: 650;
 }
 button.primary:hover:not(:disabled) {
-  background: #9f3019;
+  background: var(--button-hover);
 }
 nav,
 header,
@@ -107,8 +125,8 @@ footer,
   justify-content: space-between;
 }
 nav {
-  padding: 22px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 20px 0;
+  border-bottom: 1px solid var(--divider);
 }
 nav div {
   gap: 8px;
@@ -125,18 +143,29 @@ nav div button:first-of-type {
   letter-spacing: -1px;
   gap: 10px;
 }
-i {
-  background: var(--red);
-  width: 19px;
-  height: 26px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+.logo i {
+  width: 24px;
+  height: 28px;
+  background: var(--button);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+}
+.logo i::after {
+  content: "";
+  width: 9px;
+  height: 10px;
+  background: var(--on-button);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform: translate(1px, -2px);
 }
 .hero {
-  margin: 54px 0 26px;
+  margin: 40px 0 20px;
 }
 h1,
 h2 {
-  font: 500 64px/1 var(--serif);
+  font: 480 58px/1 var(--serif);
   letter-spacing: -0.055em;
   margin: 0;
 }
@@ -152,6 +181,7 @@ sup {
   gap: 12px;
 }
 .toolbar div {
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   display: flex;
@@ -162,12 +192,37 @@ sup {
 }
 .toolbar button[aria-pressed="true"],
 .toolbar button[aria-pressed="true"]:hover:not(:disabled) {
-  color: var(--paper);
-  background: var(--ink);
+  color: var(--selected-ink);
+  background: var(--selected);
+}
+.toolbar select,
+.density,
+nav div button:first-of-type,
+.theme {
+  background: var(--surface);
 }
 .toolbar input {
   margin-left: auto;
   width: 250px;
+}
+section {
+  --gutter: 20px;
+  background: var(--surface);
+  border-radius: 16px;
+  margin-top: 24px;
+  box-shadow: 0 3px 12px var(--shade);
+  padding: 0 var(--gutter);
+}
+section h3 {
+  margin: 0;
+  padding: 17px 0 13px;
+  border-color: var(--line);
+}
+section h3 span {
+  font-weight: 500;
+}
+article:last-child {
+  border-bottom: none;
 }
 h3 {
   display: flex;
@@ -188,7 +243,7 @@ h3:before {
   content: "";
   width: 9px;
   height: 9px;
-  background: var(--red);
+  background: #d27859;
   border-radius: 50%;
 }
 section[data-tier="Medium"] h3:before {
@@ -202,7 +257,7 @@ article {
   grid-template-columns: 32px minmax(0, 1fr) 20% auto;
   gap: 14px;
   align-items: center;
-  padding: 16px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--line);
 }
 .rank {
@@ -221,7 +276,7 @@ article {
 }
 .entry strong {
   display: block;
-  font: 550 27px/1.15 var(--serif);
+  font: 500 27px/1.15 var(--serif);
   letter-spacing: -0.035em;
   margin: 6px 0 0;
   overflow-wrap: anywhere;
@@ -330,21 +385,62 @@ footer {
   font-size: 12px;
   color: var(--muted);
 }
+/* Only show a progress indicator if restoring the session takes a moment. */
+.opening {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  animation: reveal 150ms ease-out 600ms backwards;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
 dialog,
 .login {
   width: min(92%, 500px);
   padding: 28px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: var(--paper);
+  background: var(--surface);
+  box-shadow: 0 14px 44px var(--shade);
   color: inherit;
 }
 .login {
-  margin-top: 12vh;
+  margin: clamp(20px, 8vh, 90px) auto;
 }
 .login h1 {
-  margin-top: 50px;
-  font-size: 44px;
+  margin-top: 32px;
+  font-size: clamp(34px, 6vw, 44px);
+}
+.cinema {
+  display: block;
+  width: 100%;
+  margin-top: 22px;
+  border-radius: 10px;
+}
+:root[data-theme="dark"] .sun,
+.moon {
+  display: none;
+}
+:root[data-theme="dark"] .moon {
+  display: block;
+}
+.login form > p:first-child {
+  color: var(--muted);
+  margin: 8px 0 20px;
+}
+.login button.primary:only-of-type {
+  width: 100%;
+}
+.login button.primary:disabled:only-of-type {
+  cursor: progress;
+  opacity: 1;
+}
+.login input {
+  padding: 14px;
+  font-size: 16px;
 }
 dialog::backdrop {
   background: #16191488;
@@ -396,7 +492,7 @@ textarea {
   cursor: pointer;
 }
 input[type="checkbox"] {
-  accent-color: var(--red);
+  accent-color: var(--accent);
   margin-right: 10px;
 }
 .result {
@@ -413,7 +509,7 @@ input[type="checkbox"] {
 a,
 [role="alert"],
 .hint button {
-  color: var(--red);
+  color: var(--accent);
 }
 .empty {
   text-align: center;
@@ -468,7 +564,7 @@ a,
   }
   article {
     position: relative;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px;
     padding: 14px 0;
   }
@@ -505,7 +601,15 @@ a,
   select {
     font-size: 16px;
   }
-  dialog {
+  section {
+    --gutter: 14px;
+    margin-top: 16px;
+  }
+  section h3 {
+    margin: 0;
+  }
+  dialog,
+  .login {
     padding: 18px;
   }
 }
@@ -535,9 +639,11 @@ nav div {
 .compact .hero {
   margin: 26px 0 18px;
 }
-.compact h3 {
-  margin-top: 22px;
-  padding-bottom: 8px;
+.compact section {
+  margin-top: 16px;
+}
+.compact section h3 {
+  padding: 13px 0 10px;
 }
 .compact article {
   padding: 5px 0;
