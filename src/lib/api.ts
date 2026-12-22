@@ -2,15 +2,15 @@ import type { Command, Snapshot } from "./model.ts";
 
 export type ClientConfig = { url: string; pk: string } | null;
 
-// Keep one browser auth client across React Strict Mode effect replays.
-let active: { url: string; pk: string; connection: ReturnType<typeof createAPI> } | undefined;
+// Share client initialization across mounts, including Strict Mode effect replays.
+let cachedApi: { url: string; pk: string; promise: ReturnType<typeof createAPI> } | undefined;
 
 export function connect(config: ClientConfig) {
   if (!config) return createAPI(null);
-  if (!active || active.url !== config.url || active.pk !== config.pk) {
-    active = { ...config, connection: createAPI(config) };
+  if (!cachedApi || cachedApi.url !== config.url || cachedApi.pk !== config.pk) {
+    cachedApi = { ...config, promise: createAPI(config) };
   }
-  return active.connection;
+  return cachedApi.promise;
 }
 
 async function createAPI(config: ClientConfig) {

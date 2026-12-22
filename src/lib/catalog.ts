@@ -1,18 +1,20 @@
-import pLimit from "p-limit";
-import { day, labels, type Offer, type Availability, type Title } from "./model.ts";
+import { z } from "zod";
+import { modes, region, service, title, type Availability, type Title } from "./model.ts";
 
-type Result = {
-  media_type: string;
-  id: number;
-  title?: string;
-  name?: string;
-  overview?: string;
-  release_date?: string;
-  first_air_date?: string;
-  poster_path?: string;
-};
+const result = z.object({
+  media_type: z.string(),
+  id: z.int().positive(),
+  title: z.string().nullish(),
+  name: z.string().nullish(),
+  overview: z.string().nullish(),
+  release_date: z.string().nullish(),
+  first_air_date: z.string().nullish(),
+  poster_path: title.shape.poster.optional(),
+});
 
-export function titles(results: Result[]): Title[] {
+export const searchResponse = z.object({ results: z.array(result) });
+
+export function titles(results: z.infer<typeof result>[]): Title[] {
   return results.flatMap((r): Title[] =>
     r.media_type === "movie" || r.media_type === "tv"
       ? [
@@ -29,43 +31,44 @@ export function titles(results: Result[]): Title[] {
   );
 }
 
-type Provider = { provider_id: number; provider_name: string };
+const providerRow = z.object({
+  provider_id: service.shape.id,
+  provider_name: service.shape.name,
+});
 
-export const provider = (p: Provider) => ({
+export const servicesResponse = z.object({ results: z.array(providerRow) });
+
+const regionOption = z
+  .object({ iso_3166_1: region, english_name: z.string() })
+  .transform((row) => ({ id: row.iso_3166_1, name: row.english_name }));
+
+export type RegionOption = z.infer<typeof regionOption>;
+
+export const regionsResponse = z.object({
+  results: z.array(regionOption),
+});
+
+export const provider = (p: z.infer<typeof providerRow>) => ({
   id: p.provider_id,
   name: p.provider_name,
 });
 
-type Region = Partial<Record<Offer["mode"], Provider[]>> & { link?: string };
+const listings = z.object({
+  link: z.string().nullish(),
+  flatrate: z.array(providerRow).optional(),
+  ads: z.array(providerRow).optional(),
+  free: z.array(providerRow).optional(),
+  rent: z.array(providerRow).optional(),
+  buy: z.array(providerRow).optional(),
+});
 
-export function normalize(r?: Region): Availability {
-  const offers = (Object.keys(labels) as Offer["mode"][]).flatMap((mode) =>
-    (r?.[mode] ?? []).map((p) => ({ ...provider(p), mode })),
-  );
+export const offersResponse = z.object({ results: z.record(z.string(), listings) });
+
+export function normalize(r?: z.infer<typeof listings>, checked = Date.now()): Availability {
+  const offers = modes.flatMap((mode) => (r?.[mode] ?? []).map((p) => ({ ...provider(p), mode })));
   return {
-    checked: Date.now(),
+    checked,
     offers,
     link: r?.link?.startsWith("https://www.themoviedb.org/") ? r.link : undefined,
-  };
-}
-
-export function cached(load: (key: string) => Promise<Availability>, clock = Date.now) {
-  const cache = new Map<string, Availability>(),
-    pending = new Map<string, Promise<Availability>>();
-  const limit = pLimit(4);
-  return (key: string, refresh = false) => {
-    const hit = cache.get(key);
-    if (!refresh && hit && clock() - hit.checked < day) return Promise.resolve(hit);
-    const active = pending.get(key);
-    if (active) return active;
-    const work = limit(() => load(key))
-      .then((a) => {
-        if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
-        cache.set(key, a);
-        return a;
-      })
-      .finally(() => pending.delete(key));
-    pending.set(key, work);
-    return work;
   };
 }

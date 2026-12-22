@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { titles, cached, normalize } from "../src/lib/catalog.ts";
+import { titles, normalize } from "../src/lib/catalog.ts";
 import { eligible, empty, change, day, matches, key, type List } from "../src/lib/model.ts";
 
 const films = titles(
@@ -43,32 +43,4 @@ test("all modes, exact ID, expiry, no subscriptions and no listings", () => {
   assert.equal(eligible(normalize({ ads: p }), [])?.mode, "ads");
   assert.equal(eligible(normalize({ buy: p, rent: p }), [7]), undefined);
   assert.equal(eligible(normalize(), []), undefined);
-});
-test("cache coalesces, bounds concurrency, retries failures, expires empty results", async () => {
-  let now = 0,
-    calls = 0,
-    busy = 0,
-    peak = 0;
-  const get = cached(
-    async (k) => {
-      calls++;
-      if (k === "fail") throw Error();
-      peak = Math.max(peak, ++busy);
-      await new Promise((r) => setTimeout(r, 5));
-      busy--;
-      return { offers: [], checked: now };
-    },
-    () => now,
-  );
-  await Promise.all(["a", "a", "b", "c", "d", "e", "f"].map((k) => get(k)));
-  assert.equal(peak, 4);
-  assert.equal(calls, 6);
-  await get("a");
-  assert.equal(calls, 6);
-  now = day;
-  await get("a");
-  await get("a", true);
-  await assert.rejects(get("fail"));
-  await assert.rejects(get("fail"));
-  assert.equal(calls, 10);
 });

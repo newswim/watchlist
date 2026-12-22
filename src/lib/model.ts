@@ -4,7 +4,8 @@ export const tiers = ["High", "Medium", "Low"] as const;
 
 const tier = z.enum(tiers);
 const text = z.string().max(2000);
-const title = z.object({
+
+export const title = z.object({
   id: z.number().int().positive(),
   type: z.enum(["movie", "tv"]),
   title: text,
@@ -15,8 +16,10 @@ const title = z.object({
     .nullable(),
   overview: text,
 });
+
 const item = title.extend({ note: text, tier });
-const region = z.string().regex(/^[A-Z]{2}$/);
+
+export const region = z.string().regex(/^[A-Z]{2}$/);
 
 export const list = z.object({
   items: z.array(item),
@@ -49,7 +52,13 @@ export type Item = z.infer<typeof item>;
 
 export type List = z.infer<typeof list>;
 
-export type Snapshot = { document: List; version: number };
+export const snapshot = z.object({ document: list, version: z.int().nonnegative() });
+
+export const mutation = z.object({ version: snapshot.shape.version, command });
+
+export type Snapshot = z.infer<typeof snapshot>;
+
+export type Mutation = z.infer<typeof mutation>;
 
 export const empty: Snapshot = {
   version: 0,
@@ -105,9 +114,23 @@ export const labels = {
   buy: "Buy",
 };
 
-export type Offer = { id: number; name: string; mode: keyof typeof labels };
+export const service = z.object({ id: z.int().positive(), name: z.string() });
 
-export type Availability = { offers: Offer[]; link?: string; checked: number };
+export const modes = Object.keys(labels) as (keyof typeof labels)[];
+
+export const offer = service.extend({ mode: z.enum(modes) });
+
+export const availability = z.object({
+  offers: z.array(offer),
+  link: z.string().optional(),
+  checked: z.number(),
+});
+
+export type Service = z.infer<typeof service>;
+
+export type Offer = z.infer<typeof offer>;
+
+export type Availability = z.infer<typeof availability>;
 
 export const day = 86400000;
 

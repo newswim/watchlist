@@ -269,3 +269,38 @@ test("a clicked email link returns a session to the browser that opened it", asy
   await page.reload();
   await expect(page.getByText("＋ Add title")).toBeEnabled();
 });
+
+test("API keeps account data separate and maps catalog and input failures", async ({ request }) => {
+  const api = "http://127.0.0.1:4330/api/";
+  const headers = { Authorization: "Bearer fixture" };
+  const [mine, other] = await Promise.all([
+    request.get(api + "list", { headers }),
+    request.get(api + "list", { headers: { Authorization: "Bearer other" } }),
+  ]);
+  expect(mine.status()).toBe(200);
+  expect((await mine.json()).document.country).not.toBe("FR");
+  expect(other.status()).toBe(200);
+  expect(await other.json()).toEqual({
+    version: 42,
+    document: { items: [], country: "FR", services: [] },
+  });
+  for (const [path, status] of [
+    ["services/invalid", 400],
+    ["offers/no-key", 400],
+    ["search?q=limited", 503],
+    ["search?q=invalid", 502],
+  ] as const) {
+    const response = await request.get(api + path, { headers });
+    expect(response.status()).toBe(status);
+    expect(response.headers()["cache-control"]).toContain("private, no-store");
+  }
+  const invalid = await request.post(api + "list", {
+    headers,
+    data: { version: 0, command: { action: "unknown" } },
+  });
+  expect(invalid.status()).toBe(400);
+  const denied = await request.get(api + "list", { headers: { Authorization: "Bearer wrong" } });
+  expect(denied.status()).toBe(401);
+  const outage = await request.get(api + "list", { headers: { Authorization: "Bearer outage" } });
+  expect(outage.status()).toBe(502);
+});

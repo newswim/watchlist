@@ -1,6 +1,9 @@
-import { json, withAccount } from "@/server/auth";
-import { regions } from "@/server/tmdb";
+import { withCatalog } from "@/server/auth";
+import { Catalog } from "@/server/tmdb";
 
 export function GET(request: Request) {
-  return withAccount(request, async () => json(await regions()));
+  return withCatalog(
+    request,
+    Catalog.use((catalog) => catalog.regions),
+  );
 }

@@ -31,9 +31,22 @@ auth.post("/auth/v1/verify", (req, res) => {
   });
 });
 auth.post("/auth/v1/logout", (_, res) => res.sendStatus(204));
-auth.use((req, res, next) =>
-  req.headers.authorization === "Bearer fixture" ? next() : res.sendStatus(401),
-);
+const otherId = "408bccc2-3d58-413a-8af4-aa97d03958a8";
+
+auth.use((req, res, next) => {
+  if (req.headers.authorization === "Bearer fixture") return next();
+  if (req.headers.authorization === "Bearer outage") return res.sendStatus(503);
+  if (req.headers.authorization !== "Bearer other")
+    return res.status(401).json({ message: "Invalid JWT" });
+  if (req.path === "/auth/v1/user") return res.json({ ...user, id: otherId });
+  if (
+    req.path === "/rest/v1/watchlists" &&
+    req.query.owner === "eq." + otherId &&
+    req.method === "GET"
+  )
+    return res.json([{ version: 42, document: { items: [], country: "FR", services: [] } }]);
+  return res.sendStatus(403);
+});
 auth.get("/auth/v1/user", (_, res) => res.json(user));
 let row: { version: number } | undefined;
 auth.get("/rest/v1/watchlists", (_, res) => res.json(row ? [row] : []));
@@ -73,6 +86,8 @@ globalThis.fetch = async (input, init) => {
   }
   if (path.includes("search")) {
     const q = u.searchParams.get("query");
+    if (q === "limited") return new Response(null, { status: 429 });
+    if (q === "invalid") return Response.json({ results: "malformed" });
     if (q === "offline") return new Response(null, { status: 503 });
     return Response.json({
       results: [{ media_type: q === "Dark" ? "tv" : "movie", id: 42, title: q }],
