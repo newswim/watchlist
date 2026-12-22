@@ -2,6 +2,14 @@
 
 A private, ranked queue of movies and series. Filter by your streaming subscriptions and regional viewing options, keep recommendation notes, and switch between comfortable and compact layouts. See the [roadmap](ROADMAP.md).
 
+## Using Watchlist 1.1
+
+- Open a title and choose **Mark watched**. Keep the proposed date, edit it or clear it. **Undo** brings the last title back to its previous position. **Watched** searches by title or private note. **Return to queue** restores the same priority and note and clears the watched date. The app keeps one entry per title.
+- **Import / export** reads [Letterboxd CSV files](https://letterboxd.com/about/importing-data/) of up to 1,000 rows and 2 MB each. Select Queue or Watched before choosing the file. Review the matches and skipped rows before importing. A movie ID takes precedence over title and year. Without one, only a unique exact title and year match in the search results qualifies. Standard list dates are distinct from viewing dates. Only `WatchedDate` supplies a viewing date.
+- The browser parses the file locally. In connected mode it sends film IDs or title queries to Watchlist for TMDB lookup. Imports skip existing titles. Exports contain movies only, with TMDB IDs, titles, years and any watched dates. Notes stay private. Letterboxd may create diary entries from watched dates.
+- TMDB supplies audience scores and age classifications for the selected country when available. Film details link to Letterboxd by TMDB ID. Rotten Tomatoes links open a title search. To see additional scores, open **Connect MDBList for scores** in a title and enter your [personal key](https://mdblist.com/preferences/). The browser sends the key and title ID directly to MDBList when you open details. The key stays in memory until disconnect, reload or sign-out. No shared key is required. See [MDBList usage and attribution](https://docs.mdblist.com/docs/api_usage).
+- Open **Changelog** in the footer to see the running version and release notes.
+
 ## Local development
 
 Use **Node.js 26** and **pnpm**. With nvm, run `nvm install` from the repository root to select the version in [.nvmrc](.nvmrc). [Install pnpm](https://pnpm.io/installation) at the version pinned in [package.json](package.json).
@@ -31,7 +39,7 @@ Only the Supabase URL and publishable key go to the browser. Keep database passw
 
 ### Vercel
 
-Use the Next.js preset, Node.js 26 and all three settings above. To use the pinned pnpm version, follow [Vercel’s Corepack instructions](https://vercel.com/docs/builds/configure-a-build#corepack) and set `ENABLE_EXPERIMENTAL_COREPACK=1` in the deployment environments. Check the install log for the selected pnpm version. Review provider terms before public release.
+Use the Next.js preset, Node.js 26 and all three settings above. To use the pinned pnpm version, follow [Vercel’s Corepack instructions](https://vercel.com/docs/builds/configure-a-build#corepack) and set `ENABLE_EXPERIMENTAL_COREPACK=1` in the deployment environments. Check the install log for the selected pnpm version. Connect the GitHub repository to the Vercel project and set the production branch to `main`. Verify a push by matching its GitHub commit to the deployment on the production domain. Review provider terms before public release.
 
 ## Email sign-in
 
@@ -56,5 +64,5 @@ Node.js runs the unit tests, database tests and live checks directly from TypeSc
 - `src/components` and `src/hooks` contain interactive React components, account state and availability lookups. React Compiler is enabled in [next.config.ts](next.config.ts).
 - `src/lib` holds the list model, catalog transformations and browser adapters.
 - `src/server` handles configuration, session verification and TMDB requests. Private responses use no-store. The Effect runtime shares a catalog service per server instance. Each request verifies the user and creates its own Supabase client. Only watchlist operations receive that client.
-- The catalog caches successful offer lookups by media type, TMDB ID and country for up to 24 hours, including empty listings. Search results and provider directories skip this cache. Concurrent requests share work with up to four active title lookups. TMDB reads retry a network failure or HTTP 502, 503 or 504 once within a nine-second deadline. Watchlist writes use version checks with no automatic retry.
+- The catalog caches successful metadata and offer lookups by media type, TMDB ID and country for up to 24 hours, including empty listings. Search results and provider directories skip this cache. Concurrent requests share work with up to four active title lookups. TMDB reads retry a network failure or HTTP 502, 503 or 504 once within a nine-second deadline. Watchlist writes use version checks with no automatic retry.
 - Zod schemas in `src/lib/model.ts` and `src/lib/catalog.ts` define the types used by the Effect services. Keep Effect imports on the server and in tests.

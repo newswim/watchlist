@@ -9,7 +9,8 @@ export function Credits() {
       <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <p>
         Streaming availability data by <a href="https://www.justwatch.com/">JustWatch</a>. Sample
-        listings are fictional.
+        listings are fictional. Preview scores and age ratings are a TMDB snapshot from December 22,
+        2026.
       </p>
     </>
   );

@@ -6,7 +6,7 @@ Keep a private ranked queue of movies and series across devices. Filter by regio
 
 ## V1.0.1 · Protect edits and make availability clear
 
-The [December UX review](docs/quality/2026-12-22-watchlist.md) found a lost note edit during a slow save. The original six fixes and a follow-up for dropdown spacing are implemented locally. The [scripted retest](docs/quality/2026-12-22-retest.md) cleared the critical failure. Release verification remains open.
+The [December UX review](docs/quality/2026-12-22-watchlist.md) found a lost note edit during a slow save. The original six fixes and a follow-up for dropdown spacing shipped in V1.0.1. The [scripted retest](docs/quality/2026-12-22-retest.md) cleared the critical failure. Human and real-device checks remain open.
 
 | Order | Finding                     | Acceptance check                                                                                                                                                                                                                                       |
 | ----- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -24,11 +24,15 @@ The [December UX review](docs/quality/2026-12-22-watchlist.md) found a lost note
 - [ ] Review the extra Replace action after a version warning. Keep the user in control if the saved note changes again.
 - [ ] Before release, replay the failed scenarios on the candidate build. Check real-device zoom, keyboard and screen-reader behavior, then observe a first-time user saving, ranking and finding a recommendation without coaching. Keep scripted and human evidence separate.
 
-## V1.1 · Watched history and Letterboxd
+## V1.1 · Watch history, film transfer and ratings
+
+The [V1.1 change](openspec/changes/watchlist-v1-1/specs/library/spec.md) adds the following features.
 
 - Mark a movie or whole series watched. Move it out of the active queue into searchable history with notes intact. Allow an optional editable date, undo and a return to the queue for a rewatch. Keep removal distinct from watching.
 - Offer optional Letterboxd links for films without requiring another account.
 - Import and export Letterboxd-compatible watchlist and watched CSV files. Preview matches and duplicates, use TMDB film IDs where available, report unsupported series and omit private notes by default.
+- Display regional age classifications and TMDB averages by the year. Link to Rotten Tomatoes search and offer Letterboxd and Rotten Tomatoes scores through each user’s optional MDBList key.
+- Display the app version and changelog in the signed-in and signed-out footers.
 
 ## Later candidates
 

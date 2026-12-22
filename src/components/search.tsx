@@ -1,8 +1,9 @@
+import { Metadata } from "./metadata";
 import { useState, useEffect } from "react";
 import type { Editor } from "@/hooks/use-watchlist";
 import type { API } from "@/lib/api";
 import { key, type Title, type Item } from "@/lib/model";
-import { Poster, meta } from "./title";
+import { Poster } from "./title";
 
 export function Search({
   api,
@@ -41,7 +42,9 @@ export function Search({
       <>
         <button onClick={() => setChosen(undefined)}>← Results</button>
         <h2>{chosen.title}</h2>
-        <small>{meta(chosen)}</small>
+        <small>
+          <Metadata title={chosen} />
+        </small>
         <p>{chosen.overview}</p>
         <label>
           Note (optional)
@@ -116,7 +119,7 @@ export function Search({
         <p role="status">No titles found.</p>
       ) : (
         results?.map((t) => {
-          const saved = items.some((i) => key(i) === key(t));
+          const saved = items.find((i) => key(i) === key(t));
           return (
             <button
               className="entry result"
@@ -132,7 +135,8 @@ export function Search({
               <Poster t={t} />
               <span>
                 <em>
-                  {meta(t)} {saved && "· Saved ↗"}
+                  <Metadata title={t} />{" "}
+                  {saved && (saved.watchedOn !== undefined ? "· Watched ↗" : "· Saved ↗")}
                 </em>
                 <strong>{t.title}</strong>
                 <small>{t.overview}</small>

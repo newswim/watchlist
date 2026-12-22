@@ -1,3 +1,4 @@
+import { Release } from "./release";
 import { Cinema } from "./cinema";
 import { useState } from "react";
 import { ThemeToggle, Logo } from "./appearance";
@@ -126,6 +127,9 @@ export function Login({ api }: { api: API }) {
         )}
         {error && <p role="alert">{error}</p>}
       </form>
+      <footer>
+        <Release />
+      </footer>
     </main>
   );
 }

@@ -1,7 +1,8 @@
+import { Scores } from "./scores";
+import { Metadata } from "./metadata";
 import type { Editor } from "@/hooks/use-watchlist";
 import { useState } from "react";
-import { key, labels, type Item, type Availability } from "@/lib/model";
-import { meta } from "./title";
+import { inQueue, key, labels, type Item, type Availability } from "@/lib/model";
 
 export function Detail({
   item,
@@ -11,20 +12,67 @@ export function Detail({
   save,
   close,
   refresh,
+  onWatched,
+  onRestore,
+  token,
+  connect,
 }: Editor & {
   item: Item;
+  token: string;
+  connect: (key: string) => void;
+  onWatched: (item: Item) => void;
+  onRestore: () => void;
   availability?: Availability | null;
   country: string;
   services: number[];
   refresh: () => Promise<void>;
 }) {
   const [note, setNote] = useState(item.note);
+  const active = inQueue(item);
+  const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
+  const [date, setDate] = useState(active ? today : item.watchedOn || "");
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <small>{meta(item)}</small>
+      <small>
+        <Metadata title={item} />
+      </small>
+      <Scores title={item} token={token} connect={connect} />
       <p>{item.overview}</p>
+      <div className="watch-actions">
+        <label>
+          Watched on (optional)
+          <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        {active && (
+          <button
+            className="watch"
+            disabled={date > today}
+            onClick={async () => {
+              if (await save({ action: "watch", key: key(item), date: date || null, note })) {
+                onWatched({ ...item, note, watchedOn: date || null });
+                close();
+              }
+            }}
+          >
+            Mark watched
+          </button>
+        )}
+        {date > today && <small role="alert">Choose today or an earlier date.</small>}
+        {!active && (
+          <button
+            onClick={async () => {
+              if (await save({ action: "restore", key: key(item), note })) {
+                onRestore();
+                close();
+              }
+            }}
+          >
+            Return to queue
+          </button>
+        )}
+      </div>
       <h3>Where to watch {country}</h3>
       {!country
         ? "Set your country in Services."
@@ -84,11 +132,19 @@ export function Detail({
       <div className="actions">
         <button
           className="primary"
+          disabled={!active && date > today}
           onClick={async () => {
-            if (await save({ action: "edit", key: key(item), note })) close();
+            if (
+              await save(
+                active
+                  ? { action: "edit", key: key(item), note }
+                  : { action: "watch", key: key(item), date: date || null, note },
+              )
+            )
+              close();
           }}
         >
-          Save note
+          {active ? "Save note" : "Save date & note"}
         </button>
         <button
           onClick={async () => {

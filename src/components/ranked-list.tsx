@@ -1,6 +1,7 @@
+import { Metadata } from "./metadata";
 import { eligible, tiers, labels, key, type Item, type Availability } from "@/lib/model";
 import type { Save } from "@/hooks/use-watchlist";
-import { Poster, meta } from "./title";
+import { Poster } from "./title";
 import { Select } from "./select";
 
 type Props = {
@@ -47,7 +48,9 @@ export function RankedList({
                     <button className="entry" onClick={() => show(id)}>
                       {!compact && <Poster t={item} />}
                       <span>
-                        <em>{meta(item)}</em>
+                        <em>
+                          <Metadata title={item} />
+                        </em>
                         <strong>{item.title}</strong>
                         {!compact && item.note && <small>{item.note}</small>}
                       </span>

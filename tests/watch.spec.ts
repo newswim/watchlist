@@ -147,6 +147,7 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
   await login(computer);
   await expect(names(computer)).toHaveText(["Arrival", "Dark"]);
   await expect(computer.getByText("movie night")).toHaveCount(2);
+  await expect(computer.locator("article .metadata").first()).toContainText("PG-13 · TMDB 7.8/10");
   await button(computer, "Watch tonight").click();
   await expect(names(computer)).toHaveText(["Arrival"]);
   await expect(computer.getByText(/Incomplete coverage/)).toBeVisible();
@@ -175,6 +176,14 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
   await button(computer, "Close").click();
   await computer.getByLabel("Search saved").fill("movie night");
   await expect(names(computer)).toHaveText(["Dark"]);
+  await names(phone).first().click();
+  await phone.getByLabel("Watched on").fill("2025-01-02");
+  await button(phone, "Mark watched").click();
+  await expect(names(phone)).toHaveText(["Dark"]);
+  await computer.reload();
+  await button(computer, "Watched (1)").click();
+  await expect(computer.locator(".history-row")).toContainText("draft");
+  await expect(computer.locator(".history-row time")).toHaveAttribute("datetime", "2025-01-02");
   await computer.evaluate(() => history.pushState({}, "", "/#history"));
   await button(computer, "Sign out").click();
   await expect(computer.getByLabel("Email address")).toBeVisible();
@@ -287,6 +296,7 @@ test("API keeps account data separate and maps catalog and input failures", asyn
   for (const [path, status] of [
     ["services/invalid", 400],
     ["offers/no-key", 400],
+    ["title/bad", 400],
     ["search?q=limited", 503],
     ["search?q=invalid", 502],
   ] as const) {

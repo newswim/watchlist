@@ -93,6 +93,17 @@ globalThis.fetch = async (input, init) => {
       results: [{ media_type: q === "Dark" ? "tv" : "movie", id: 42, title: q }],
     });
   }
+  if (path.endsWith("/movie/42"))
+    return Response.json({
+      id: 42,
+      title: "Arrival",
+      release_date: "2016-11-10",
+      vote_average: 7.85,
+      vote_count: 100,
+      release_dates: {
+        results: [{ iso_3166_1: "US", release_dates: [{ type: 3, certification: "PG-13" }] }],
+      },
+    });
   if (path.includes("/tv/")) return new Response(null, { status: 503 });
   return Response.json({
     results: {
