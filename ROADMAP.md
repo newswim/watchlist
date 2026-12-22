@@ -4,6 +4,26 @@
 
 Keep a private ranked queue of movies and series across devices. Filter by regional availability and subscriptions. See [the V1 plan](openspec/changes/add-personal-watchlist/proposal.md).
 
+## V1.0.1 · Protect edits and make availability clear
+
+The [December UX review](docs/quality/2026-12-22-watchlist.md) found a lost note edit during a slow save. The original six fixes and a follow-up for dropdown spacing are implemented locally. The [scripted retest](docs/quality/2026-12-22-retest.md) cleared the critical failure. Release verification remains open.
+
+| Order | Finding                     | Acceptance check                                                                                                                                                                                                                                       |
+| ----- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | UX-01 · Save integrity      | While a save is pending, prevent additional edits, duplicate submission and dismissal. Show progress. A failure keeps the draft editable. Verify the result after reload. Handle two devices adding the same title without silently discarding a note. |
+| 2     | UX-02 · Keyboard navigation | Opening Add title focuses search. Selecting a result and dismissing a dialog retain a predictable keyboard path.                                                                                                                                       |
+| 3     | UX-03 · Country setup       | Every country action opens the picker. Watch tonight with no country offers setup without losing the queue on cancel.                                                                                                                                  |
+| 4     | UX-04 · Incomplete results  | Separate failed checks from confirmed empty results. Offer retry and a clear route back to saved titles.                                                                                                                                               |
+| 5     | UX-05 · Email instructions  | Explain how to enter the code here or follow the link in another browser. Keep the link-only fallback usable.                                                                                                                                          |
+| 6     | UX-06 · Small screens       | At 320 CSS pixels, keep the search hint readable and avoid redundant empty-state controls. Reflow enlarged content.                                                                                                                                    |
+| 7     | UX-07 · Dropdown spacing    | Match the outer label and arrow insets for title type, priority and country. Check compact mode, clicks on the chevron and forced colors.                                                                                                              |
+
+### Next verification
+
+- [x] Run the local browser suite, including slow saves, concurrent notes, country selection, failed listings and double-size content.
+- [ ] Review the extra Replace action after a version warning. Keep the user in control if the saved note changes again.
+- [ ] Before release, replay the failed scenarios on the candidate build. Check real-device zoom, keyboard and screen-reader behavior, then observe a first-time user saving, ranking and finding a recommendation without coaching. Keep scripted and human evidence separate.
+
 ## V1.1 · Watched history and Letterboxd
 
 - Mark a movie or whole series watched. Move it out of the active queue into searchable history with notes intact. Allow an optional editable date, undo and a return to the queue for a rewatch. Keep removal distinct from watching.

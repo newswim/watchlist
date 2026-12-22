@@ -1,5 +1,7 @@
 # Tasks
 
+Browser checks use [Playwright](../../../playwright.config.ts) with phone and desktop viewports, simulated Supabase sessions and local catalog fixtures. The live provider check is recorded separately below. See the [roadmap](../../../ROADMAP.md) for outstanding real-device verification.
+
 ## 1. Account and storage
 
 - [x] 1.1 Scaffold the responsive TypeScript app and server. Document local setup and confirm a clean install builds and runs.
