@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import type { Editor } from "@/hooks/use-watchlist";
 import type { API } from "@/lib/api";
+import { Select } from "./select";
 
 type Option<T> = { name: string; id: T };
 
@@ -42,7 +43,8 @@ export function Preferences({
     <>
       <label>
         Country
-        <select
+        <Select
+          data-initial-focus
           value={region}
           onChange={(e) => {
             setRegion(e.target.value);
@@ -57,7 +59,7 @@ export function Preferences({
               {r.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {error ? (
         <button
@@ -75,6 +77,7 @@ export function Preferences({
             included in Watch tonight.
           </p>
           <input
+            aria-label="Filter services"
             placeholder="Filter services"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

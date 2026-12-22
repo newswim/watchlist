@@ -1,6 +1,7 @@
 import { eligible, tiers, labels, key, type Item, type Availability } from "@/lib/model";
 import type { Save } from "@/hooks/use-watchlist";
 import { Poster, meta } from "./title";
+import { Select } from "./select";
 
 type Props = {
   visible: Item[];
@@ -51,9 +52,12 @@ export function RankedList({
                         {!compact && item.note && <small>{item.note}</small>}
                       </span>
                     </button>
-                    <button className={"offer " + (match ? "yes" : "")} onClick={() => show(id)}>
+                    <button
+                      className={"offer " + (match ? "yes" : "")}
+                      onClick={() => show(country ? id : "services")}
+                    >
                       {!country ? (
-                        "Set region"
+                        "Set country"
                       ) : availability === null ? (
                         "Unverified"
                       ) : !availability ? (
@@ -73,7 +77,7 @@ export function RankedList({
                       )}
                     </button>
                     <div className="controls">
-                      <select
+                      <Select
                         disabled={busy}
                         value={tier}
                         aria-label={"Priority for " + item.title}
@@ -88,7 +92,7 @@ export function RankedList({
                         {tiers.map((tier) => (
                           <option key={tier}>{tier}</option>
                         ))}
-                      </select>
+                      </Select>
                       {([-1, 1] as const).map((by) => (
                         <button
                           key={by}

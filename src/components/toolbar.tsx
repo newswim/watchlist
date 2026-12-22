@@ -1,4 +1,5 @@
 import { persist } from "./appearance";
+import { Select } from "./select";
 
 type Props = {
   filter: string;
@@ -30,15 +31,15 @@ export function Toolbar({
           </button>
         ))}
       </div>
-      <select aria-label="Title type" value={kind} onChange={(e) => setKind(e.target.value)}>
+      <Select aria-label="Title type" value={kind} onChange={(e) => setKind(e.target.value)}>
         <option>All titles</option>
         <option value="movie">Movies</option>
         <option value="tv">Series</option>
-      </select>
+      </Select>
       <input
         type="search"
         aria-label="Search saved"
-        placeholder="Search titles or notes"
+        placeholder="Title or note"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />

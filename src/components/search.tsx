@@ -35,7 +35,8 @@ export function Search({
       clearTimeout(timer);
     };
   }, [api, query, retry]);
-  if (chosen)
+  if (chosen) {
+    const existing = items.find((item) => key(item) === key(chosen));
     return (
       <>
         <button onClick={() => setChosen(undefined)}>← Results</button>
@@ -44,22 +45,51 @@ export function Search({
         <p>{chosen.overview}</p>
         <label>
           Note (optional)
-          <textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+          <textarea
+            autoFocus
+            value={note}
+            maxLength={2000}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </label>
-        <button
-          className="primary"
-          onClick={async () => {
-            if (await save({ action: "add", title: chosen, note })) close();
-          }}
-        >
-          Save to watchlist
-        </button>
+        {existing ? (
+          <>
+            <p role="status">
+              This title was saved elsewhere. <br />
+              Saved note · {existing.note || "None"}
+            </p>
+            <div className="actions">
+              <button onClick={close}>Keep saved note</button>
+              {note.trim() && note !== existing.note && (
+                <button
+                  className="primary"
+                  onClick={async () => {
+                    if (await save({ action: "edit", key: key(existing), note })) close();
+                  }}
+                >
+                  Replace saved note
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <button
+            className="primary"
+            onClick={async () => {
+              if (await save({ action: "add", title: chosen, note })) close();
+            }}
+          >
+            Save to watchlist
+          </button>
+        )}
       </>
     );
+  }
   return (
     <>
       <input
         autoFocus
+        data-initial-focus
         type="search"
         aria-label="Search catalog"
         placeholder="Search movies and series"
@@ -81,9 +111,9 @@ export function Search({
           Search unavailable · Retry
         </button>
       ) : query.trim() && !results ? (
-        <p>Searching…</p>
+        <p role="status">Searching…</p>
       ) : results?.length === 0 ? (
-        <p>No titles found.</p>
+        <p role="status">No titles found.</p>
       ) : (
         results?.map((t) => {
           const saved = items.some((i) => key(i) === key(t));

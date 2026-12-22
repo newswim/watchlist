@@ -55,6 +55,7 @@ body {
   box-sizing: border-box;
 }
 main {
+  container: page / inline-size;
   width: min(100% - 72px, 1000px);
   margin: auto;
   padding-bottom: 50px;
@@ -76,6 +77,39 @@ button,
 select {
   cursor: pointer;
   font-weight: 550;
+}
+.select {
+  --inset: 14px;
+  display: grid;
+  align-items: center;
+}
+.select select {
+  grid-area: 1 / 1;
+  min-width: 0;
+  appearance: none;
+  padding-inline: var(--inset) calc(var(--inset) + 12px + 8px);
+}
+.select svg {
+  grid-area: 1 / 1;
+  justify-self: end;
+  margin-inline-end: var(--inset);
+  pointer-events: none;
+}
+.toolbar select,
+label select {
+  min-height: 44px;
+}
+.select select:disabled + svg {
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  .select select {
+    appearance: auto;
+    padding-inline: var(--inset);
+  }
+  .select svg {
+    display: none;
+  }
 }
 button {
   border-color: transparent;
@@ -375,10 +409,13 @@ em {
   font-size: 20px;
   padding: 7px 11px;
 }
-.controls select {
+.controls .select {
+  --inset: 10px;
   margin-right: 10px;
+}
+.controls select {
   font-size: 13px;
-  padding: 9px;
+  padding-block: 10px;
 }
 footer {
   margin-top: 42px;
@@ -466,7 +503,9 @@ label {
   font-size: 14px;
   font-weight: 600;
 }
-label select,
+label .select {
+  margin-top: 6px;
+}
 input:not([type="checkbox"]),
 textarea {
   display: block;
@@ -549,50 +588,6 @@ a,
     font-size: 14px;
     padding: 12px;
   }
-  .toolbar {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .toolbar button,
-  .toolbar select {
-    font-size: 13px;
-    padding: 10px;
-  }
-  .toolbar input[type="search"] {
-    width: 100%;
-  }
-  article {
-    position: relative;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px;
-    padding: 14px 0;
-  }
-  .rank {
-    display: none;
-  }
-  .entry {
-    grid-column: span 2;
-    gap: 14px;
-  }
-  .entry strong {
-    font-size: 23px;
-  }
-  .poster {
-    height: 90px;
-    width: 63px;
-  }
-  .offer {
-    padding: 6px 0;
-    font-size: 13px;
-  }
-  .controls button {
-    min-width: 40px;
-    min-height: 44px;
-  }
-  .controls select {
-    margin-right: 2px;
-  }
   h3 {
     margin-top: 26px;
   }
@@ -666,21 +661,60 @@ nav div {
 .compact .offer small {
   margin-top: 0;
 }
-@media (max-width: 760px) {
-  .toolbar input[type="search"] {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-  }
+@container page (max-width: 728px) {
   .toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
   }
   .toolbar div {
     justify-self: start;
   }
+  .toolbar .select {
+    --inset: 10px;
+  }
+  .toolbar button,
+  .toolbar select {
+    font-size: 13px;
+    padding-block: 10px;
+  }
+  .toolbar button {
+    padding-inline: 10px;
+  }
   .toolbar input[type="search"] {
+    min-width: 0;
     width: 100%;
+  }
+  article {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 14px 0;
+  }
+  .rank {
+    display: none;
+  }
+  .entry {
+    grid-column: span 2;
+    gap: 14px;
+  }
+  .entry strong {
+    font-size: 23px;
+  }
+  .poster {
+    height: 90px;
+    width: 63px;
+  }
+  .offer {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .controls button {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .controls .select {
+    margin-right: 2px;
   }
   .compact article {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -705,10 +739,13 @@ nav div {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  .compact .controls select {
+  .compact .controls .select {
+    --inset: 7px;
     grid-column: span 2;
     margin: 0;
-    padding: 5px;
+  }
+  .compact .controls select {
+    padding-block: 6px;
   }
 }
 
@@ -724,4 +761,44 @@ nav div {
 }
 .login [role="status"] strong {
   color: var(--ink);
+}
+
+dialog fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+dialog header [role="status"] {
+  color: var(--accent);
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+}
+dialog header [role="status"]:not(:empty) {
+  padding-left: 10px;
+}
+dialog fieldset p {
+  overflow-wrap: anywhere;
+}
+dialog fieldset:disabled {
+  cursor: progress;
+}
+.setup,
+.coverage,
+.empty p {
+  color: var(--muted);
+}
+.setup button,
+.coverage button,
+.empty button {
+  color: var(--accent);
+  font-weight: 650;
+}
+.setup button {
+  padding-inline: 0;
+}
+.empty p {
+  margin: 12px auto;
+  max-width: 38ch;
 }

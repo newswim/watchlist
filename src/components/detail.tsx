@@ -55,8 +55,8 @@ export function Detail({
           <p>
             <small>
               JustWatch ·{" "}
-              {availability && "Checked " + new Date(availability.checked).toLocaleString()} · Plans{" "}
-              {item.type === "tv" ? "and available seasons " : ""}can vary.
+              {availability && "Checked " + new Date(availability.checked).toLocaleString() + " · "}
+              Plans {item.type === "tv" ? "and available seasons " : ""}can vary.
             </small>
           </p>
           {availability?.link && (

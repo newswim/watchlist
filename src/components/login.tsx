@@ -35,7 +35,7 @@ export function Login({ api }: { api: API }) {
           setStep("email");
           setError(
             error.status === 429
-              ? "Too many sign-in requests. Check your inbox for an unused link or try again later."
+              ? "Too many sign-in requests. Check your inbox for an unused code or link or try again later."
               : error.status === 0
                 ? "Check your connection and try again."
                 : error.message,
@@ -79,6 +79,7 @@ export function Login({ api }: { api: API }) {
               <input
                 key="email"
                 required
+                autoFocus
                 autoComplete="email"
                 type="email"
                 readOnly={busy}
@@ -96,14 +97,14 @@ export function Login({ api }: { api: API }) {
         ) : (
           <>
             <p role="status">
-              We sent a sign-in link to <strong>{email}</strong>.
+              We sent a sign-in email to <strong>{email}</strong>.
             </p>
             <p>
-              Open the sign-in link in the browser you want to use. To stay in this browser, copy
-              the link from your email and paste it into the address bar here.
+              Enter the code here to sign in on this device. You can also use the email link to sign
+              in where it opens.
             </p>
             <label>
-              Sign-in code (if included)
+              Sign-in code
               <input
                 key="verification"
                 autoFocus
