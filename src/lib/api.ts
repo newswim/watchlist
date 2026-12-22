@@ -1,5 +1,7 @@
 import type { Command, Snapshot } from "./model.ts";
+
 export type ClientConfig = { url: string; pk: string } | null;
+
 // Keep one browser auth client across React Strict Mode effect replays.
 let active: { url: string; pk: string; connection: ReturnType<typeof createAPI> } | undefined;
 
@@ -15,6 +17,7 @@ async function createAPI(config: ClientConfig) {
   const client = config
     ? (await import("@supabase/supabase-js")).createClient(config.url, config.pk)
     : null;
+
   async function request(path: string, body?: unknown) {
     const session = (await client!.auth.getSession()).data.session;
     if (!session) throw Error("Sign in again.");
@@ -35,6 +38,7 @@ async function createAPI(config: ClientConfig) {
       );
     return r;
   }
+
   return {
     client,
     async get<T>(path: string): Promise<T> {
@@ -52,4 +56,5 @@ async function createAPI(config: ClientConfig) {
     },
   };
 }
+
 export type API = Awaited<ReturnType<typeof connect>>;

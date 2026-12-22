@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
+
 test("only the account owner can read and update a document", async () => {
   const db = new PGlite();
   const me = crypto.randomUUID(),

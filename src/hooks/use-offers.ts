@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useEffectEvent } from "react";
 import { type Availability, type Item, day, key } from "../lib/model";
 import type { API } from "../lib/api";
 import pLimit from "p-limit";
+
 export function useOffers(api: API, country: string, items: Item[]) {
   const [results, set] = useState<Record<string, Availability | null>>({});
   const [now, tick] = useState(Date.now);
@@ -11,10 +12,12 @@ export function useOffers(api: API, country: string, items: Item[]) {
     const timer = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
+
   function get(id: string) {
     const a = results[id + "-" + country];
     return a && now - a.checked >= day ? undefined : a;
   }
+
   async function refresh(id: string, force = true) {
     const k = id + "-" + country;
     const a = await api
@@ -22,6 +25,7 @@ export function useOffers(api: API, country: string, items: Item[]) {
       .catch(() => null);
     set((old) => ({ ...old, [k]: a }));
   }
+
   const loadMissing = useEffectEvent((id: string) => {
     if (get(id) === undefined) return refresh(id, false);
   });

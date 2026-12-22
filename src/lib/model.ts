@@ -1,5 +1,7 @@
 import { z } from "zod";
+
 export const tiers = ["High", "Medium", "Low"] as const;
+
 const tier = z.enum(tiers);
 const text = z.string().max(2000);
 const title = z.object({
@@ -15,11 +17,13 @@ const title = z.object({
 });
 const item = title.extend({ note: text, tier });
 const region = z.string().regex(/^[A-Z]{2}$/);
+
 export const list = z.object({
   items: z.array(item),
   country: z.union([region, z.literal("")]),
   services: z.array(z.number().int().positive()),
 });
+
 export const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), title, note: text }),
   z.object({ action: z.literal("edit"), key: text, note: text }),
@@ -36,16 +40,24 @@ export const command = z.discriminatedUnion("action", [
     services: list.shape.services,
   }),
 ]);
+
 export type Command = z.infer<typeof command>;
+
 export type Title = z.infer<typeof title>;
+
 export type Item = z.infer<typeof item>;
+
 export type List = z.infer<typeof list>;
+
 export type Snapshot = { document: List; version: number };
+
 export const empty: Snapshot = {
   version: 0,
   document: { items: [], services: [], country: "" },
 };
+
 export const key = (t: Title) => t.type + "-" + t.id;
+
 export function change(doc: List, c: Command): List {
   const { items } = doc;
   if (c.action === "preferences") return { ...doc, country: c.country, services: c.services };
@@ -81,8 +93,10 @@ export function change(doc: List, c: Command): List {
     }
   }
 }
+
 export const matches = (i: Item, q: string) =>
   [i.title, i.note].some((s) => s.toLowerCase().includes(q.trim().toLowerCase()));
+
 export const labels = {
   flatrate: "Subscription",
   free: "Free",
@@ -90,9 +104,13 @@ export const labels = {
   rent: "Rent",
   buy: "Buy",
 };
+
 export type Offer = { id: number; name: string; mode: keyof typeof labels };
+
 export type Availability = { offers: Offer[]; link?: string; checked: number };
+
 export const day = 86400000;
+
 export function eligible(a: Availability | undefined, services: number[], now = Date.now()) {
   return a && now - a.checked < day
     ? a.offers.find(

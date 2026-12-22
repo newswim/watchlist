@@ -1,5 +1,6 @@
 // Stand-in upstream services for the connected browser test. Only loopback requests leave this process.
 import express from "express";
+
 const auth = express();
 const user = {
   id: "7ce7a76e-e238-4736-a436-184772aeac15",

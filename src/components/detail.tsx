@@ -2,6 +2,7 @@ import type { Editor } from "@/hooks/use-watchlist";
 import { useState } from "react";
 import { key, labels, type Item, type Availability } from "@/lib/model";
 import { meta } from "./title";
+
 export function Detail({
   item,
   availability,

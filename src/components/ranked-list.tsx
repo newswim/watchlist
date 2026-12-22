@@ -1,6 +1,7 @@
 import { eligible, tiers, labels, key, type Item, type Availability } from "@/lib/model";
 import type { Save } from "@/hooks/use-watchlist";
 import { Poster, meta } from "./title";
+
 type Props = {
   visible: Item[];
   get: (id: string) => Availability | null | undefined;
@@ -12,6 +13,7 @@ type Props = {
   show: (id: string) => void;
   save: Save;
 };
+
 export function RankedList({
   visible,
   get,

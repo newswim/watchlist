@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import type { Title } from "@/lib/model";
+
 export function Poster({ t }: { t: Title }) {
   const [bad, setBad] = useState(false);
   return t.poster && !bad ? (
@@ -18,6 +19,7 @@ export function Poster({ t }: { t: Title }) {
     </span>
   );
 }
+
 export function meta(t: Title) {
   return [t.type === "movie" ? "Movie" : "Series", t.year].filter(Boolean).join(" · ");
 }

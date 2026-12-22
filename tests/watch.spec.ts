@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
+
 const names = (p: Page) => p.locator("article strong");
+
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+
 for (const mobile of [true, false]) {
   test.describe(mobile ? "phone" : "desktop", () => {
     test.use({
@@ -108,6 +111,7 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
     hasTouch: true,
   });
   const computer = await browser.newPage();
+
   async function login(p: Page) {
     await p.goto(url);
     await p.getByLabel("Email address").fill("test@example.org");
@@ -119,6 +123,7 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
     await button(p, "Sign in").click();
     await expect(p.getByText("＋ Add title")).toBeEnabled();
   }
+
   await login(phone);
   await phone.getByText(/Set country/).click();
   const region = phone.getByLabel("Country");

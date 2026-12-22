@@ -20,9 +20,11 @@ export const lookup = cached(async (key) => {
   if (!data.results) throw Error("Missing provider data");
   return normalize(data.results[country]);
 });
+
 export async function search(q: string) {
   return q ? titles((await tmdb("search/multi?query=" + encodeURIComponent(q))).results) : [];
 }
+
 export async function regions() {
   const { results } = await tmdb("watch/providers/regions");
   return results.map((r: { iso_3166_1: string; english_name: string }) => ({
@@ -30,6 +32,7 @@ export async function regions() {
     name: r.english_name,
   }));
 }
+
 export async function services(country: string) {
   const sets = await Promise.all(
     ["movie", "tv"].map((type) => tmdb("watch/providers/" + type + "?watch_region=" + country)),

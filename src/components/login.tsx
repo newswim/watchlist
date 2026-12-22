@@ -12,11 +12,13 @@ export function Login({ api }: { api: API }) {
   const [error, setError] = useState("");
   const showEmail = step === "email" || step === "sending";
   const busy = step === "sending" || step === "verifying";
+
   function reset() {
     setStep("email");
     setCode("");
     setError("");
   }
+
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -59,6 +61,7 @@ export function Login({ api }: { api: API }) {
       setError("Check your connection and try again.");
     }
   }
+
   return (
     <main className="login">
       <header>

@@ -3,6 +3,7 @@ import type { Editor } from "@/hooks/use-watchlist";
 import type { API } from "@/lib/api";
 import { key, type Title, type Item } from "@/lib/model";
 import { Poster, meta } from "./title";
+
 export function Search({
   api,
   items,

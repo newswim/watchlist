@@ -1,5 +1,6 @@
 import pLimit from "p-limit";
 import { day, labels, type Offer, type Availability, type Title } from "./model.ts";
+
 type Result = {
   media_type: string;
   id: number;
@@ -10,6 +11,7 @@ type Result = {
   first_air_date?: string;
   poster_path?: string;
 };
+
 export function titles(results: Result[]): Title[] {
   return results.flatMap((r): Title[] =>
     r.media_type === "movie" || r.media_type === "tv"
@@ -26,12 +28,16 @@ export function titles(results: Result[]): Title[] {
       : [],
   );
 }
+
 type Provider = { provider_id: number; provider_name: string };
+
 export const provider = (p: Provider) => ({
   id: p.provider_id,
   name: p.provider_name,
 });
+
 type Region = Partial<Record<Offer["mode"], Provider[]>> & { link?: string };
+
 export function normalize(r?: Region): Availability {
   const offers = (Object.keys(labels) as Offer["mode"][]).flatMap((mode) =>
     (r?.[mode] ?? []).map((p) => ({ ...provider(p), mode })),
@@ -42,6 +48,7 @@ export function normalize(r?: Region): Availability {
     link: r?.link?.startsWith("https://www.themoviedb.org/") ? r.link : undefined,
   };
 }
+
 export function cached(load: (key: string) => Promise<Availability>, clock = Date.now) {
   const cache = new Map<string, Availability>(),
     pending = new Map<string, Promise<Availability>>();

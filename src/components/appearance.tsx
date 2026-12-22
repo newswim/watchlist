@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+
 export function persist(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
@@ -6,6 +7,7 @@ export function persist(key: string, value: string) {
     // A restricted browser can still change the current view.
   }
 }
+
 export function ThemeToggle() {
   const root = document.documentElement;
   const [dark, setDark] = useState(root.dataset.theme === "dark");
@@ -57,6 +59,7 @@ export function ThemeToggle() {
     </button>
   );
 }
+
 export function Logo() {
   return (
     <strong className="logo">

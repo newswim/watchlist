@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import type { Editor } from "@/hooks/use-watchlist";
 import type { API } from "@/lib/api";
+
 type Option<T> = { name: string; id: T };
+
 export function Preferences({
   api,
   country,

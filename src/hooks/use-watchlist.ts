@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Command, Snapshot } from "@/lib/model";
 import type { API } from "@/lib/api";
+
 export type Save = (cmd: Command) => Promise<boolean>;
+
 export type Editor = { save: Save; close: () => void };
+
 export function useWatchlist(api: API) {
   const [state, put] = useState<Snapshot>(),
     [error, warn] = useState(""),
@@ -10,13 +13,16 @@ export function useWatchlist(api: API) {
   const [view, setView] = useState("");
   const writing = useRef(false);
   const editVersion = useRef(0);
+
   function show(target: string) {
     editVersion.current = state?.version ?? 0;
     setView(target);
   }
+
   function receive(s: Snapshot) {
     put((old) => (old && old.version > s.version ? old : s));
   }
+
   const load = useCallback(() => {
     api
       .get<Snapshot>("list")

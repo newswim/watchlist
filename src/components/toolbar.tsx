@@ -1,4 +1,5 @@
 import { persist } from "./appearance";
+
 type Props = {
   filter: string;
   setFilter: (value: string) => void;
@@ -9,6 +10,7 @@ type Props = {
   compact: boolean;
   setCompact: (value: boolean) => void;
 };
+
 export function Toolbar({
   filter,
   setFilter,

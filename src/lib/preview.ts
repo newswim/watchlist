@@ -6,6 +6,7 @@ import {
   change,
   type Command,
 } from "./model.ts";
+
 const samples = [
   [
     "Perfect Days",
@@ -85,9 +86,11 @@ const initial: Snapshot = {
   },
 };
 const previewKey = "watchlist-preview-v1";
+
 function read(): Snapshot {
   return JSON.parse(localStorage.getItem(previewKey) || "null") ?? initial;
 }
+
 export function previewSave(version: number, c: Command) {
   return navigator.locks.request(previewKey, () => {
     const state = read();
@@ -97,9 +100,11 @@ export function previewSave(version: number, c: Command) {
     return { conflict: false, state: next };
   });
 }
+
 const services = ["MUBI", "Apple TV", "Prime Video", "Tubi", "Hulu", "Kanopy", "Netflix"].map(
   (name, i) => ({ name, id: i + 1 }),
 );
+
 export function preview(path: string) {
   if (path === "list") return read();
   if (path === "regions")

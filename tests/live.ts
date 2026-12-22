@@ -1,5 +1,6 @@
 import { normalize } from "../src/lib/catalog.ts";
 import assert from "node:assert/strict";
+
 const token = process.env.TMDB_TOKEN;
 if (!token) throw Error("Set TMDB_TOKEN in .env before running the live check.");
 const country = process.argv[2] || "US";

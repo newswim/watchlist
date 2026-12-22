@@ -1,5 +1,6 @@
 import { json, withAccount } from "@/server/auth";
 import { lookup } from "@/server/tmdb";
+
 export function GET(request: Request, context: RouteContext<"/api/offers/[key]">) {
   return withAccount(request, async () => {
     const { key } = await context.params;

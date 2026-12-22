@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { titles, cached, normalize } from "../src/lib/catalog.ts";
 import { eligible, empty, change, day, matches, key, type List } from "../src/lib/model.ts";
+
 const films = titles(
   ["movie", "movie", "tv", "person"].map((media_type, i) => ({
     media_type,

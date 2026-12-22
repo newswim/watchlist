@@ -11,6 +11,7 @@ import { Detail } from "./detail";
 import { Preferences } from "./preferences";
 import { Toolbar } from "./toolbar";
 import { RankedList } from "./ranked-list";
+
 export function Shelf({ api }: { api: API }) {
   const [compact, setCompact] = useState(() => {
     try {

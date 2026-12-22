@@ -2,12 +2,17 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "nextjs", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
-  "rules": { "react/rules-of-hooks": "error", "react/exhaustive-deps": "warn" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "spacing/declarations": "error"
+  },
   "ignorePatterns": [
     ".next/**",
     "dist/**",
     "next-env.d.ts",
     "playwright-report/**",
     "test-results/**"
-  ]
+  ],
+  "jsPlugins": ["./tooling/spacing.mjs"]
 }

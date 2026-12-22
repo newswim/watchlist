@@ -4,7 +4,7 @@ A private, ranked queue of movies and series. Filter by your streaming subscript
 
 ## Local development
 
-Use Node.js 24 and npm. Run `npm ci` and `npm run dev`, then open [Watchlist](http://127.0.0.1:4317). The dev script sets the local port explicitly. For a production build, run `npm run build` then `npm start` (port 3000 by default).
+Use Node.js 26 and npm. With nvm, run `nvm install` to select the project version. Run `npm ci` and `npm run dev`, then open [Watchlist](http://127.0.0.1:4317). The dev script sets the local port explicitly. For a production build, run `npm run build` then `npm start` (port 3000 by default).
 
 With all three app settings absent, the local preview uses sample titles and fictional availability. Changes stay in the browser. An incomplete configuration fails instead of silently showing sample data.
 
@@ -20,7 +20,7 @@ With all three app settings absent, the local preview uses sample titles and fic
 | `SUPABASE_PUBLISHABLE_KEY` | Public client key starting with `sb_publishable_` |
 | `TMDB_TOKEN`               | Server-only TMDB API Read Access Token            |
 
-Only the Supabase URL and publishable key go to the browser. Keep database passwords, privileged keys and alternative TMDB credentials out of the app environment. For Vercel, use the Next.js preset, Node.js 24 and the three settings above. Configure the intended site URL in Supabase Auth. Review provider terms before public release.
+Only the Supabase URL and publishable key go to the browser. Keep database passwords, privileged keys and alternative TMDB credentials out of the app environment. For Vercel, use the Next.js preset, Node.js 26 and the three settings above. Configure the intended site URL in Supabase Auth. Review provider terms before public release.
 
 ## Email sign-in
 
@@ -31,7 +31,7 @@ For both options, set the **Magic link or OTP** and **Confirm sign up** template
 ## Development checks
 
 - `npm run check` runs Oxlint, Oxfmt checks, route type generation, TypeScript and the unit and database tests.
-- `npm run format` formats supported files. Husky installs a pre-commit hook on `npm ci` or `npm install`. It checks staged code with Oxfmt and Oxlint and checks formatting on staged configuration and documentation. Fix issues and restage before committing.
+- `npm run format` runs the [Oxlint spacing rule](tooling/spacing.mjs) and Oxfmt. The rule adds blank lines after imports and around functions, types, classes and exports. Oxfmt alone preserves existing spacing. Husky installs a pre-commit hook on `npm ci` or `npm install`. It checks staged code with Oxfmt and Oxlint, including declaration spacing, and checks formatting on staged configuration and documentation. Fix issues and restage before committing.
 - `npm run build` then `npx playwright install chromium` and `npm run e2e` runs browser tests against two local Next.js production servers. To use installed Chrome, run `CHROME_CHANNEL=chrome npm run e2e`. The connected test substitutes local Supabase and TMDB responses. The database tests run the SQL migration with simulated roles in PGlite.
 - `npm run live -- US` checks live TMDB movie and series listings using the token from `.env`. Substitute another supported two-letter country code as needed.
 
