@@ -83,7 +83,7 @@ test("search, recall, notes, duplicates, removal and preferences", async ({ page
   await p.getByLabel("Search catalog").fill("Arrival");
   await p.locator(".result").click();
   await p.getByLabel("Private note").fill("Other");
-  await button(p, "Save note").click();
+  await button(p, "Save changes").click();
   await expect(names(p)).toHaveText(["Dark"]);
   await names(p).first().click();
   await button(p, "Remove").click();
@@ -160,12 +160,12 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
   await computer.locator("textarea").fill("draft");
   await names(phone).first().click();
   await phone.locator("textarea").fill("phone edit");
-  await button(phone, "Save note").click();
+  await button(phone, "Save changes").click();
   await expect(phone.getByText("phone edit")).toBeVisible();
-  await button(computer, "Save note").click();
+  await button(computer, "Save changes").click();
   await expect(computer.getByText(/changed elsewhere/)).toBeVisible();
   await expect(computer.locator("textarea")).toHaveValue("draft");
-  await button(computer, "Save note").click();
+  await button(computer, "Save changes").click();
   await expect(computer.getByText("draft")).toBeVisible();
   await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(phone.getByText("draft")).toBeVisible();

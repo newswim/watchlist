@@ -38,6 +38,7 @@ export function Toolbar({
       </Select>
       <input
         type="search"
+        id="library-search"
         aria-label="Search saved"
         placeholder="Title, note, source"
         value={query}

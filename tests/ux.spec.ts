@@ -56,7 +56,7 @@ test("a slow save locks the submitted note, then preserves it through failure an
     };
     return route.fulfill({ json: state });
   });
-  const save = button(page, "Save note");
+  const save = button(page, "Save changes");
   await save.click();
   try {
     await expect(page.getByRole("dialog").getByRole("status")).toHaveText("Saving…");
@@ -147,6 +147,7 @@ test("unavailable listings never claim a definitive empty result", async ({ page
   }));
   await button(page, "Watch tonight").click();
   await expect(page.getByText("No confirmed matches")).toBeVisible();
+  await expect(page.locator(".match-count")).toContainText("Confirmed 0 of 1 title");
   await expect(page.getByText("No matching titles")).toHaveCount(0);
   await expect(button(page, "Show full list to reorder ↗")).toHaveCount(0);
   await page.route("**/api/offers/**", (route) =>
@@ -321,7 +322,7 @@ test("a server conflict merges a note-only retry with the returned viewing date"
     state = { version: 3, document: change(state.document, command) };
     return route.fulfill({ json: state });
   });
-  const save = button(page, "Save date & note");
+  const save = button(page, "Save changes");
   await save.click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("changed elsewhere");
   await expect(page.getByLabel("Watched on")).toHaveValue("2024-03-01");

@@ -40,6 +40,10 @@ export function Search({
   if (chosen) {
     const existing = items.find((item) => key(item) === key(chosen));
 
+    const replaceNote = !!note.trim() && note !== existing?.note;
+    const replaceSource = !!source.trim() && source.trim() !== existing?.source;
+    const fields = replaceSource ? (replaceNote ? "note and source" : "source") : "note";
+
     async function add() {
       if (chosen && !existing && (await save({ action: "add", title: chosen, source, note })))
         close();
@@ -83,9 +87,8 @@ export function Search({
               Saved source · {existing.source || "None"}
             </p>
             <div className="actions">
-              <button onClick={close}>Keep saved note</button>
-              {((note.trim() && note !== existing.note) ||
-                (source.trim() && source !== existing.source)) && (
+              <button onClick={close}>Keep saved {fields}</button>
+              {(replaceNote || replaceSource) && (
                 <button
                   className="primary"
                   onClick={async () => {
@@ -100,7 +103,7 @@ export function Search({
                       close();
                   }}
                 >
-                  Replace saved note
+                  Replace saved {fields}
                 </button>
               )}
             </div>

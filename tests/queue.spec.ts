@@ -85,3 +85,111 @@ test("recommendation sources survive history and new additions sort ahead of leg
   await p.locator(".history-row").click();
   await expect(p.getByLabel("Recommended by")).toHaveValue("Cinema podcast");
 });
+
+test("phone match count, filter summary and service survive the last match", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 790 });
+  await p.goto("/");
+  await button(p, "Filters").click();
+  const count = p.locator(".match-count");
+  await expect(count).toContainText("6 of 6");
+  const service = p.getByLabel("Streaming service");
+  await service.selectOption({ label: "Hulu" });
+  await expect(count).toContainText("Showing 1 of 6 titles");
+  await expect(count).toBeInViewport({ ratio: 1 });
+  await button(p, "Filters · 1").click();
+  await expect(count).toContainText("Hulu");
+  await button(p, "Pick for me").click();
+  await button(p, "Mark watched").click();
+  await expect(count).toContainText("0 of 5");
+  await expect(p.getByRole("heading", { name: "No matching titles on Hulu" })).toBeVisible();
+  await button(p, "Filters · 1").click();
+  await expect(service.locator("option:checked")).toHaveText("Hulu");
+  await button(p, "Undo").click();
+  await expect(rows(p)).toHaveCount(6);
+  await service.selectOption({ label: "Hulu" });
+  await button(p, "Reset filters").press("Enter");
+  await expect(p.getByLabel("Sort by")).toBeFocused();
+  await p.getByLabel("Sort by").selectOption("Runtime");
+  await button(p, "Show full list to reorder ↗").press("Enter");
+  await expect(p.getByLabel("Sort by")).toBeFocused();
+});
+
+test("compact matching snippets and focus follow edits in queue and history", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 790 });
+  await p.goto("/");
+  await button(p, "Compact view").click();
+  const search = p.getByLabel("Search saved");
+  await search.fill("sunday");
+  await expect(p.locator("article mark")).toHaveText("Sunday");
+  await rows(p).click();
+  await p.getByLabel("Recommended by").fill("Film club");
+  await button(p, "Save changes").click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await search.fill("club");
+  await expect(p.locator("article mark")).toHaveText("club");
+  await rows(p).click();
+  await p.getByLabel("Recommended by").fill("Radio");
+  await button(p, "Save changes").press("Enter");
+  await expect(search).toBeFocused();
+  await expect(p.getByText(/no longer matches/)).toBeVisible();
+  await search.fill("Radio");
+  await rows(p).click();
+  await button(p, "Mark watched").click();
+  await button(p, "Watched (1)").click();
+  const history = p.getByLabel("Search watched");
+  await history.fill("Radio");
+  await expect(p.locator(".history-row mark")).toHaveText("Radio");
+  await p.locator(".history-row").click();
+  await p.getByLabel("Recommended by").fill("Alex");
+  await button(p, "Save changes").click();
+  await expect(history).toBeFocused();
+  await expect(p.getByText(/no longer matches/)).toBeVisible();
+});
+
+test("long source comparisons stay within a narrow editor", async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 790 });
+  await p.goto("/");
+  await rows(p).first().click();
+  await p.getByLabel("Recommended by").fill("A".repeat(150));
+  await button(p, "Save changes").click();
+  const dialog = p.getByRole("dialog");
+  await expect(dialog).toHaveCount(0);
+  await rows(p).first().click();
+  await p.getByLabel("Recommended by").fill("B");
+  await expect(dialog.getByText(/Saved source/)).toBeVisible();
+  expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
+test("concurrent additions name the fields being replaced and preserve untouched notes", async ({
+  page: p,
+  context,
+}) => {
+  const other = await context.newPage();
+  for (const tab of [p, other]) {
+    await tab.goto("/");
+    await button(tab, "＋ Add title").click();
+    await tab.getByLabel("Search catalog").fill("Arrival");
+    await tab.locator(".result").click();
+    await tab.getByLabel("Recommended by").fill(tab === p ? "Film club" : "Radio");
+  }
+  await other.getByLabel("Note (optional)").fill("Friday");
+  await button(other, "Save to watchlist").click();
+  await expect(button(p, "Keep saved source")).toBeVisible();
+  await p.getByLabel("Note (optional)").fill("Saturday");
+  await expect(button(p, "Replace saved note and source")).toBeVisible();
+  await p.getByLabel("Note (optional)").fill("");
+  const replace = button(p, "Replace saved source");
+  await replace.click();
+  await expect(p.getByText(/changed elsewhere/)).toBeVisible();
+  await replace.click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await p.reload();
+  await p.getByLabel("Search saved").fill("club");
+  await rows(p).click();
+  await expect(p.getByLabel("Private note")).toHaveValue("Friday");
+  await expect(p.getByLabel("Recommended by")).toHaveValue("Film club");
+});

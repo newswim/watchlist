@@ -1,18 +1,21 @@
 import { Metadata } from "./metadata";
-import { useState } from "react";
+import { Recommendation } from "./recommendation";
 import { key, matches, type Item } from "@/lib/model";
 import { Poster } from "./title";
 
 export function History({
   items,
+  query,
+  setQuery,
   show,
   compact,
 }: {
   items: Item[];
+  query: string;
+  setQuery: (query: string) => void;
   show: (id: string) => void;
   compact: boolean;
 }) {
-  const [query, setQuery] = useState("");
   const rows = items
     .filter((i) => matches(i, query))
     .sort((a, b) => (b.watchedOn ?? "").localeCompare(a.watchedOn ?? ""));
@@ -22,6 +25,7 @@ export function History({
         <input
           type="search"
           placeholder="Title, note or source"
+          id="library-search"
           aria-label="Search watched"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -40,8 +44,7 @@ export function History({
                   <Metadata title={i} />
                 </em>
                 <strong>{i.title}</strong>
-                {i.source && !compact && <small>From {i.source}</small>}
-                {i.note && !compact && <small>{i.note}</small>}
+                <Recommendation item={i} query={query} compact={compact} />
               </span>
               <time dateTime={i.watchedOn || undefined}>
                 {i.watchedOn

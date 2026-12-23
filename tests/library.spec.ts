@@ -27,7 +27,7 @@ test("watched series survive reload, accept a date edit and return to the queue"
   await expect(p.getByLabel("Private note")).toHaveValue("Friday finale");
   await expect(p.getByRole("link", { name: /Letterboxd/ })).toHaveCount(0);
   await p.getByLabel("Watched on").fill("2025-01-01");
-  await button(p, "Save date & note").click();
+  await button(p, "Save changes").click();
   await expect(p.locator("time")).toHaveAttribute("datetime", "2025-01-01");
   await p.locator(".history-row").click();
   await button(p, "Return to queue").click();
@@ -136,7 +136,7 @@ test("release notes are available from both footers", async ({ page: p }) => {
 
 const dateInput = (p: Page) => p.getByLabel("Watched on");
 
-const saveHistory = (p: Page) => button(p, "Save date & note");
+const saveHistory = (p: Page) => button(p, "Save changes");
 
 async function openHistory(p: Page) {
   await button(p, "Watched (1)").click();
@@ -180,7 +180,7 @@ test("a partial native date never becomes a blank history entry or export", asyn
     await p.reload();
     await openHistory(p);
     await expect(field).toHaveValue("2024-01-02");
-    await removeSegment(index, "Save date & note");
+    await removeSegment(index, "Save changes");
   }
   await field.fill("2024-02-29");
   await saveHistory(p).click();

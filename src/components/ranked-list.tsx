@@ -1,4 +1,5 @@
 import { streaming, type Sort } from "@/lib/queue";
+import { Recommendation } from "./recommendation";
 import { Metadata } from "./metadata";
 import { eligible, tiers, labels, key, type Item, type Availability } from "@/lib/model";
 import type { Save } from "@/hooks/use-watchlist";
@@ -7,6 +8,7 @@ import { Select } from "./select";
 
 type Props = {
   visible: Item[];
+  query: string;
   get: (id: string) => Availability | null | undefined;
   services: number[];
   country: string;
@@ -21,6 +23,7 @@ type Props = {
 
 export function RankedList({
   visible,
+  query,
   get,
   services,
   country,
@@ -80,8 +83,7 @@ export function RankedList({
                               : "Date added unknown"}
                           </small>
                         )}
-                        {!compact && item.source && <small>From {item.source}</small>}
-                        {!compact && item.note && <small>{item.note}</small>}
+                        <Recommendation item={item} query={query} compact={compact} />
                       </span>
                     </button>
                     <button

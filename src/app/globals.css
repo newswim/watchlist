@@ -1062,3 +1062,46 @@ footer button {
     padding-inline: 6px;
   }
 }
+
+.match-count:not(:empty),
+.edit-status:not(:empty) {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.match-count span {
+  margin-inline-start: 12px;
+  color: var(--muted);
+}
+.entry small.match-line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.match-line mark {
+  color: var(--selected-ink);
+  background: var(--selected);
+  border-radius: 3px;
+}
+.compact article .match-line {
+  order: -1;
+}
+dialog small,
+dialog [role="status"],
+.empty h2 {
+  overflow-wrap: anywhere;
+}
+@container page (max-width: 510px) {
+  .match-count span {
+    display: block;
+    margin-inline-start: 0;
+  }
+  .provider-filter {
+    flex-basis: 100%;
+  }
+}
+
+#service-filter {
+  text-overflow: ellipsis;
+}

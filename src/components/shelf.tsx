@@ -7,7 +7,7 @@ import { Transfer } from "./transfer";
 import { MetadataContext } from "./metadata";
 import type { API } from "@/lib/api";
 import { useLayoutEffect, useRef, useState } from "react";
-import { inQueue, type Item, tiers, key, matches } from "@/lib/model";
+import { inQueue, type Item, type Service, tiers, key, matches } from "@/lib/model";
 import { useWatchlist } from "@/hooks/use-watchlist";
 import { useOffers } from "@/hooks/use-offers";
 import { Logo, ThemeToggle } from "./appearance";
@@ -30,6 +30,24 @@ export function Shelf({ api }: { api: API }) {
   const { state, error, busy, view, show, save, close, load, warn } = useWatchlist(api);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const [chosenService, selectService] = useState<Service>();
+  const focusSearch = useRef(false);
+  useLayoutEffect(() => {
+    if (!view && focusSearch.current) {
+      focusSearch.current = false;
+      document.getElementById("library-search")?.focus();
+    }
+  }, [view]);
+
+  function afterEdit(item: Item) {
+    if (!matches(item, history ? historyQuery : query)) {
+      focusSearch.current = true;
+      setNotice(item.title + " saved. It no longer matches your search.");
+    }
+  }
+
   const [kind, setKind] = useState("All titles");
   const [sort, setSort] = useState<Sort>("My priorities");
   const [filters, setFilters] = useState(defaults);
@@ -73,7 +91,7 @@ export function Shelf({ api }: { api: API }) {
     country,
     selected && !targets.includes(selected) ? [selected, ...targets] : targets,
   );
-  const providers = new Map(
+  const providers = new Map<number, Service>(
     items.flatMap(
       (i) =>
         get(key(i))
@@ -81,6 +99,8 @@ export function Shelf({ api }: { api: API }) {
           .map((o) => [o.id, o] as const) ?? [],
     ),
   );
+  if (chosenService && filters.provider === chosenService.id && !providers.has(chosenService.id))
+    providers.set(chosenService.id, chosenService);
   const genres = new Set(Object.values(details.data).flatMap((d) => d?.genres ?? []));
   if (filters.genre) genres.add(filters.genre);
   const provider = country ? filters.provider : 0;
@@ -93,12 +113,20 @@ export function Shelf({ api }: { api: API }) {
   const availabilityFilter = tonight || !!provider;
 
   const clear = () => {
+    setNotice("");
+    setHistoryQuery("");
     setFilters(defaults);
     setSort("My priorities");
     setFilter("All");
     setQuery("");
     setKind("All titles");
   };
+
+  function resetQueue() {
+    clear();
+    document.getElementById("queue-sort")?.focus();
+  }
+
   const choosingServices = view === "services" || view === "tonight";
 
   function chooseFilter(next: string) {
@@ -158,10 +186,23 @@ export function Shelf({ api }: { api: API }) {
         {state && (
           <>
             <div className="library">
-              <button aria-pressed={!history} onClick={() => setHistory(false)}>
+              <button
+                aria-pressed={!history}
+                onClick={() => {
+                  setHistory(false);
+                  setHistoryQuery("");
+                  setNotice("");
+                }}
+              >
                 Queue
               </button>
-              <button aria-pressed={history} onClick={() => setHistory(true)}>
+              <button
+                aria-pressed={history}
+                onClick={() => {
+                  setHistory(true);
+                  setNotice("");
+                }}
+              >
                 Watched ({watched.length})
               </button>
               <button onClick={() => show("transfer")}>Import / export</button>
@@ -188,8 +229,20 @@ export function Shelf({ api }: { api: API }) {
                 </button>
               </div>
             )}
+            <div role="status" className="edit-status">
+              {notice}
+            </div>
             {history ? (
-              <History compact={compact} items={watched} show={show} />
+              <History
+                compact={compact}
+                items={watched}
+                show={show}
+                query={historyQuery}
+                setQuery={(v) => {
+                  setHistoryQuery(v);
+                  setNotice("");
+                }}
+              />
             ) : (
               <>
                 {items.length > 0 && (
@@ -197,7 +250,10 @@ export function Shelf({ api }: { api: API }) {
                     filter={filter}
                     setFilter={chooseFilter}
                     query={query}
-                    setQuery={setQuery}
+                    setQuery={(v) => {
+                      setQuery(v);
+                      setNotice("");
+                    }}
                     kind={kind}
                     setKind={setKind}
                     compact={compact}
@@ -209,7 +265,18 @@ export function Shelf({ api }: { api: API }) {
                     sort={sort}
                     setSort={setSort}
                     filters={filters}
-                    update={setFilters}
+                    update={(next) => {
+                      selectService(providers.get(next.provider));
+                      setFilters(next);
+                    }}
+                    total={items.length}
+                    matches={visible.length}
+                    filtered={filtered}
+                    checking={checking || (availabilityFilter && pending > 0)}
+                    incomplete={
+                      !!((filters.genre || filters.minutes) && details.failed) ||
+                      (availabilityFilter && failed.length > 0)
+                    }
                     open={expanded}
                     toggle={() => toggle(!expanded)}
                     genres={[...genres].sort()}
@@ -250,11 +317,12 @@ export function Shelf({ api }: { api: API }) {
                 )}
                 {(filtered || !custom) && visible.length > 0 && (
                   <p className="hint">
-                    <button onClick={clear}>Show full list to reorder ↗</button>
+                    <button onClick={resetQueue}>Show full list to reorder ↗</button>
                   </p>
                 )}
                 <RankedList
                   visible={visible}
+                  query={query}
                   get={get}
                   services={services}
                   country={country}
@@ -282,7 +350,9 @@ export function Shelf({ api }: { api: API }) {
                       <h2>
                         {failed.length || details.failed
                           ? "No confirmed matches"
-                          : "No matching titles"}
+                          : provider
+                            ? "No matching titles on " + providers.get(provider)?.name
+                            : "No matching titles"}
                       </h2>
                       {tonight &&
                         !provider &&
@@ -298,7 +368,7 @@ export function Shelf({ api }: { api: API }) {
                       {tonight && base.length > 0 && !failed.length && (
                         <button onClick={() => show("services")}>Review services</button>
                       )}
-                      <button onClick={clear}>Show all titles</button>
+                      <button onClick={resetQueue}>Show all titles</button>
                     </div>
                   )
                 )}
@@ -366,6 +436,7 @@ export function Shelf({ api }: { api: API }) {
                     token={token}
                     connect={connect}
                     onWatched={remember}
+                    onSaved={afterEdit}
                     onRestore={() => {
                       remember(undefined);
                       clear();

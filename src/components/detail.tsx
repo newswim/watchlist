@@ -13,6 +13,7 @@ export function Detail({
   close,
   refresh,
   onWatched,
+  onSaved,
   onRestore,
   token,
   connect,
@@ -20,6 +21,7 @@ export function Detail({
   item: Item;
   token: string;
   connect: (key: string) => void;
+  onSaved: (item: Item) => void;
   onWatched: (item: Item) => void;
   onRestore: () => void;
   availability?: Availability | null;
@@ -56,6 +58,7 @@ export function Detail({
     const watchedOn = input.value || null;
     if (await save({ action: "watch", key: key(item), date: watchedOn, source, note })) {
       if (active) onWatched({ ...item, note, watchedOn });
+      else onSaved({ ...item, source, note });
       close();
     }
   }
@@ -205,12 +208,15 @@ export function Detail({
           onClick={
             active
               ? async () => {
-                  if (await save({ action: "edit", key: key(item), source, note })) close();
+                  if (await save({ action: "edit", key: key(item), source, note })) {
+                    onSaved({ ...item, source, note });
+                    close();
+                  }
                 }
               : saveWatched
           }
         >
-          {active ? "Save note" : "Save date & note"}
+          Save changes
         </button>
         <button
           onClick={async () => {

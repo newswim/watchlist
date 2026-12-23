@@ -11,6 +11,11 @@ type Props = {
   toggle: () => void;
   genres: string[];
   providers: Service[];
+  total: number;
+  matches: number;
+  checking: boolean;
+  incomplete: boolean;
+  filtered: boolean;
   choose?: () => void;
 };
 
@@ -24,12 +29,30 @@ export function QueueTools({
   genres,
   providers,
   choose,
+  total,
+  matches,
+  checking,
+  incomplete,
+  filtered,
 }: Props) {
   const count = Object.values(filters).filter(Boolean).length;
+  const service = providers.find((p) => p.id === filters.provider)?.name;
+  const summary = [
+    filters.minutes ? "Up to " + filters.minutes + " min" : "",
+    filters.genre,
+    service,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       <div className="queue-tools">
-        <Select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+        <Select
+          id="queue-sort"
+          aria-label="Sort by"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as Sort)}
+        >
           {sorts.map((s) => (
             <option key={s}>{s}</option>
           ))}
@@ -40,6 +63,23 @@ export function QueueTools({
         <button className="pick" onClick={choose} disabled={!choose}>
           Pick for me
         </button>
+      </div>
+      <div role="status" className="match-count" aria-atomic="true">
+        {(open || filtered) && (
+          <>
+            <b>
+              {checking
+                ? "Checking matches…"
+                : (incomplete ? "Confirmed " : "Showing ") +
+                  matches +
+                  " of " +
+                  total +
+                  (total === 1 ? " title" : " titles")}
+            </b>
+            {!open && summary && <span>{summary}</span>}
+            {open && service && service.length > 18 && <span>{service}</span>}
+          </>
+        )}
       </div>
       <div id="queue-filters" hidden={!open}>
         <label>
@@ -78,9 +118,6 @@ export function QueueTools({
             onChange={(e) => update({ ...filters, provider: Number(e.target.value) })}
           >
             <option value="0">All services</option>
-            {filters.provider !== 0 && !providers.some((p) => p.id === filters.provider) && (
-              <option value={filters.provider}>Unavailable service</option>
-            )}
             {providers.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -88,7 +125,13 @@ export function QueueTools({
             ))}
           </Select>
         </div>
-        <button disabled={!count} onClick={() => update(defaults)}>
+        <button
+          disabled={!count}
+          onClick={() => {
+            update(defaults);
+            document.getElementById("queue-sort")?.focus();
+          }}
+        >
           Reset filters
         </button>
         <small>Series use episode length. Runtime and genre filters exclude unknown values.</small>
