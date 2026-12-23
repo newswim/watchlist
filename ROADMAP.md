@@ -47,6 +47,10 @@ The [retest](docs/quality/2026-12-22-v1.1.1.md) verified date validation and con
 - Offer **Pick for me** across the current matches, weighted by priority.
 - Verify legacy queues, missing metadata, combined filters, custom order after reload, compact layouts and keyboard access.
 
+## V1.2.1 · Protect drafts and recover large queues
+
+Confirm dismissal of unsaved title edits, clarify watched dates, and show progress during bounded listing retries. The [local UX review](docs/quality/2026-12-22-v1.2.1.md) scored 84/100. Shortcuts to failed actions and watched dates passed the [release retest](docs/quality/2026-12-22-v1.2.1-retest.md) at 85.25/100. Next, observe first-time users and check mobile screen reader feedback.
+
 ## V1.3 · Personalize the library
 
 Consider personal ratings, post-watch notes, repeat viewings, in-progress series, custom lists and tags. Add drag-and-drop ordering while retaining keyboard controls.
