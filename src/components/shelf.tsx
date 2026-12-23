@@ -1,10 +1,13 @@
+import { QueueTools } from "./queue-tools";
+import { defaults, filterQueue, sorted, pick, streaming, type Sort } from "@/lib/queue";
+import { useQueueDetails } from "@/hooks/use-queue-details";
 import { History } from "./history";
 import { Release } from "./release";
 import { Transfer } from "./transfer";
 import { MetadataContext } from "./metadata";
 import type { API } from "@/lib/api";
 import { useLayoutEffect, useRef, useState } from "react";
-import { inQueue, type Item, tiers, key, matches, eligible } from "@/lib/model";
+import { inQueue, type Item, tiers, key, matches } from "@/lib/model";
 import { useWatchlist } from "@/hooks/use-watchlist";
 import { useOffers } from "@/hooks/use-offers";
 import { Logo, ThemeToggle } from "./appearance";
@@ -28,6 +31,9 @@ export function Shelf({ api }: { api: API }) {
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("All titles");
+  const [sort, setSort] = useState<Sort>("My priorities");
+  const [filters, setFilters] = useState(defaults);
+  const [expanded, toggle] = useState(false);
   const [history, setHistory] = useState(false);
   const [token, connect] = useState("");
   const [recent, remember] = useState<Item>();
@@ -50,21 +56,45 @@ export function Shelf({ api }: { api: API }) {
   }, [recent]);
   const selected = all.find((i) => key(i) === view);
   const tonight = filter === "Watch tonight";
-  const filtered = tonight || !!query || kind !== "All titles";
+  const custom = sort === "My priorities";
+  const filtered =
+    tonight || !!query || kind !== "All titles" || Object.values(filters).some(Boolean);
+  const needsDetails =
+    !!filters.minutes || !!filters.genre || sort === "Runtime" || sort === "TMDB rating";
+  const details = useQueueDetails(api, items, country, !history && (expanded || needsDetails));
   const base = tiers.flatMap((t) =>
     items.filter(
       (i) => i.tier === t && matches(i, query) && (kind === "All titles" || i.type === kind),
     ),
   );
-  const targets = history ? [] : base;
+  const targets = history ? [] : expanded || filters.provider ? items : base;
   const { get, refresh } = useOffers(
     api,
     country,
     selected && !targets.includes(selected) ? [selected, ...targets] : targets,
   );
-  const visible = base.filter((i) => !tonight || eligible(get(key(i)) ?? undefined, services));
+  const providers = new Map(
+    items.flatMap(
+      (i) =>
+        get(key(i))
+          ?.offers.filter(streaming)
+          .map((o) => [o.id, o] as const) ?? [],
+    ),
+  );
+  const genres = new Set(Object.values(details.data).flatMap((d) => d?.genres ?? []));
+  if (filters.genre) genres.add(filters.genre);
+  const provider = country ? filters.provider : 0;
+  const visible = sorted(
+    filterQueue(base, { ...filters, provider }, details.data, get, tonight, services),
+    sort,
+    details.data,
+  );
+  const checking = needsDetails && details.loading;
+  const availabilityFilter = tonight || !!provider;
 
   const clear = () => {
+    setFilters(defaults);
+    setSort("My priorities");
     setFilter("All");
     setQuery("");
     setKind("All titles");
@@ -89,7 +119,7 @@ export function Shelf({ api }: { api: API }) {
       </button>
     </p>
   );
-  const pending = base.filter((i) => get(key(i)) === undefined).length,
+  const pending = country ? base.filter((i) => get(key(i)) === undefined).length : 0,
     failed = base.filter((i) => get(key(i)) === null);
   const logout = api.client && (
     <button
@@ -102,7 +132,7 @@ export function Shelf({ api }: { api: API }) {
     </button>
   );
   return (
-    <MetadataContext.Provider value={{ api, country }}>
+    <MetadataContext.Provider value={{ api, country, queue: details.data }}>
       <main className={compact ? "compact" : undefined}>
         <nav>
           <Logo />
@@ -174,13 +204,40 @@ export function Shelf({ api }: { api: API }) {
                     setCompact={setCompact}
                   />
                 )}
+                {items.length > 0 && (
+                  <QueueTools
+                    sort={sort}
+                    setSort={setSort}
+                    filters={filters}
+                    update={setFilters}
+                    open={expanded}
+                    toggle={() => toggle(!expanded)}
+                    genres={[...genres].sort()}
+                    providers={[...providers.values()].sort((a, b) => a.name.localeCompare(b.name))}
+                    choose={
+                      visible.length && !checking && !(availabilityFilter && pending)
+                        ? () => {
+                            const selection = pick(visible);
+                            if (selection) show(key(selection));
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+                {details.loading && <p role="status">Checking title details…</p>}
+                {!!details.failed && (
+                  <p className="coverage" role="status">
+                    {details.failed} title details unavailable.{" "}
+                    <button onClick={details.retry}>Retry details</button>
+                  </p>
+                )}
                 {!country && items.length > 0 && (
                   <p className="setup">
                     <button onClick={() => show("services")}>Choose a country</button> to see where
                     to watch.
                   </p>
                 )}
-                {tonight && country && pending > 0 && (
+                {(availabilityFilter || expanded) && country && pending > 0 && (
                   <p role="status">Checking {pending} titles…</p>
                 )}
                 {failed.length > 0 && (
@@ -191,7 +248,7 @@ export function Shelf({ api }: { api: API }) {
                     </button>
                   </p>
                 )}
-                {filtered && visible.length > 0 && (
+                {(filtered || !custom) && visible.length > 0 && (
                   <p className="hint">
                     <button onClick={clear}>Show full list to reorder ↗</button>
                   </p>
@@ -203,7 +260,9 @@ export function Shelf({ api }: { api: API }) {
                   country={country}
                   compact={compact}
                   busy={busy}
-                  filtered={filtered}
+                  provider={provider}
+                  sort={sort}
+                  filtered={filtered || !custom}
                   show={show}
                   save={save}
                 />
@@ -217,16 +276,25 @@ export function Shelf({ api }: { api: API }) {
                   </div>
                 ) : (
                   !visible.length &&
-                  (!tonight || !pending) && (
+                  !checking &&
+                  (!availabilityFilter || !pending) && (
                     <div className="empty" role="status">
-                      <h2>{failed.length ? "No confirmed matches" : "No matching titles"}</h2>
-                      {tonight && base.length > 0 && (
-                        <p>
-                          {failed.length
-                            ? "Some listings couldn’t be checked. Retry to see what’s available."
-                            : "Nothing here is free or included with your services."}
-                        </p>
-                      )}
+                      <h2>
+                        {failed.length || details.failed
+                          ? "No confirmed matches"
+                          : "No matching titles"}
+                      </h2>
+                      {tonight &&
+                        !provider &&
+                        !filters.minutes &&
+                        !filters.genre &&
+                        base.length > 0 && (
+                          <p>
+                            {failed.length
+                              ? "Some listings couldn’t be checked. Retry to see what’s available."
+                              : "Nothing here is free or included with your services."}
+                          </p>
+                        )}
                       {tonight && base.length > 0 && !failed.length && (
                         <button onClick={() => show("services")}>Review services</button>
                       )}
@@ -286,6 +354,7 @@ export function Shelf({ api }: { api: API }) {
                     country={country}
                     save={save}
                     close={() => {
+                      setFilters((f) => ({ ...f, provider: 0 }));
                       if (view === "tonight") setFilter("Watch tonight");
                       close();
                     }}

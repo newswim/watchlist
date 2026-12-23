@@ -39,7 +39,7 @@ export function Toolbar({
       <input
         type="search"
         aria-label="Search saved"
-        placeholder="Title or note"
+        placeholder="Title, note, source"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />

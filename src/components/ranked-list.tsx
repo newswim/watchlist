@@ -1,3 +1,4 @@
+import { streaming, type Sort } from "@/lib/queue";
 import { Metadata } from "./metadata";
 import { eligible, tiers, labels, key, type Item, type Availability } from "@/lib/model";
 import type { Save } from "@/hooks/use-watchlist";
@@ -11,6 +12,8 @@ type Props = {
   country: string;
   compact: boolean;
   busy: boolean;
+  provider: number;
+  sort: Sort;
   filtered: boolean;
   show: (id: string) => void;
   save: Save;
@@ -23,25 +26,43 @@ export function RankedList({
   country,
   compact,
   busy,
+  provider,
+  sort,
   filtered,
   show,
   save,
 }: Props) {
+  const custom = sort === "My priorities";
+  const groups = custom
+    ? tiers.map((tier) => ({
+        label: tier + " priority",
+        tier,
+        group: visible.filter((i) => i.tier === tier),
+      }))
+    : [{ label: sort, tier: undefined, group: visible }];
   return (
     <>
-      {tiers.map((tier) => {
-        const group = visible.filter((item) => item.tier === tier);
+      {groups.map(({ label, tier, group }) => {
         return (
           group.length > 0 && (
-            <section key={tier} data-tier={tier}>
+            <section key={label} data-tier={tier}>
               <h3>
-                {tier} priority <span>{group.length}</span>
+                {label} <span>{group.length}</span>
               </h3>
               {group.map((item, position) => {
                 const id = key(item),
                   availability = get(id),
-                  match = eligible(availability ?? undefined, services),
-                  offer = match || availability?.offers[0];
+                  choices =
+                    availability && provider
+                      ? {
+                          ...availability,
+                          offers: availability.offers.filter(
+                            (o) => o.id === provider && streaming(o),
+                          ),
+                        }
+                      : availability,
+                  match = eligible(choices ?? undefined, services),
+                  offer = match || choices?.offers[0];
                 return (
                   <article key={id}>
                     <span className="rank">{String(position + 1).padStart(2, "0")}</span>
@@ -52,6 +73,14 @@ export function RankedList({
                           <Metadata title={item} />
                         </em>
                         <strong>{item.title}</strong>
+                        {sort === "Date added" && (
+                          <small>
+                            {item.addedAt != null
+                              ? "Added " + new Date(item.addedAt).toLocaleDateString()
+                              : "Date added unknown"}
+                          </small>
+                        )}
+                        {!compact && item.source && <small>From {item.source}</small>}
                         {!compact && item.note && <small>{item.note}</small>}
                       </span>
                     </button>
@@ -82,7 +111,7 @@ export function RankedList({
                     <div className="controls">
                       <Select
                         disabled={busy}
-                        value={tier}
+                        value={item.tier}
                         aria-label={"Priority for " + item.title}
                         onChange={(e) =>
                           save({
@@ -96,16 +125,17 @@ export function RankedList({
                           <option key={tier}>{tier}</option>
                         ))}
                       </Select>
-                      {([-1, 1] as const).map((by) => (
-                        <button
-                          key={by}
-                          aria-label={"Move " + item.title + (by < 0 ? " up" : " down")}
-                          disabled={busy || filtered || !group[position + by]}
-                          onClick={() => save({ action: "move", key: id, by })}
-                        >
-                          {by < 0 ? "↑" : "↓"}
-                        </button>
-                      ))}
+                      {custom &&
+                        ([-1, 1] as const).map((by) => (
+                          <button
+                            key={by}
+                            aria-label={"Move " + item.title + (by < 0 ? " up" : " down")}
+                            disabled={busy || filtered || !group[position + by]}
+                            onClick={() => save({ action: "move", key: id, by })}
+                          >
+                            {by < 0 ? "↑" : "↓"}
+                          </button>
+                        ))}
                     </div>
                   </article>
                 );

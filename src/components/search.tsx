@@ -17,6 +17,7 @@ export function Search({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [chosen, setChosen] = useState<Title>();
+  const [source, setSource] = useState("");
   const [note, setNote] = useState("");
   useEffect(() => {
     let stale = false;
@@ -38,6 +39,12 @@ export function Search({
   }, [api, query, retry]);
   if (chosen) {
     const existing = items.find((item) => key(item) === key(chosen));
+
+    async function add() {
+      if (chosen && !existing && (await save({ action: "add", title: chosen, source, note })))
+        close();
+    }
+
     return (
       <>
         <button onClick={() => setChosen(undefined)}>← Results</button>
@@ -55,19 +62,42 @@ export function Search({
             onChange={(e) => setNote(e.target.value)}
           />
         </label>
+        <label>
+          Recommended by (optional)
+          <input
+            maxLength={150}
+            value={source}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) void add();
+            }}
+            placeholder="Person, podcast or publication"
+            onChange={(e) => setSource(e.target.value)}
+          />
+        </label>
         {existing ? (
           <>
             <p role="status">
               This title was saved elsewhere. <br />
               Saved note · {existing.note || "None"}
+              <br />
+              Saved source · {existing.source || "None"}
             </p>
             <div className="actions">
               <button onClick={close}>Keep saved note</button>
-              {note.trim() && note !== existing.note && (
+              {((note.trim() && note !== existing.note) ||
+                (source.trim() && source !== existing.source)) && (
                 <button
                   className="primary"
                   onClick={async () => {
-                    if (await save({ action: "edit", key: key(existing), note })) close();
+                    if (
+                      await save({
+                        action: "edit",
+                        key: key(existing),
+                        source: source.trim() || existing.source,
+                        note: note.trim() ? note : existing.note,
+                      })
+                    )
+                      close();
                   }}
                 >
                   Replace saved note
@@ -76,12 +106,7 @@ export function Search({
             </div>
           </>
         ) : (
-          <button
-            className="primary"
-            onClick={async () => {
-              if (await save({ action: "add", title: chosen, note })) close();
-            }}
-          >
+          <button className="primary" onClick={add}>
             Save to watchlist
           </button>
         )}
@@ -128,6 +153,7 @@ export function Search({
                 if (saved) open(key(t));
                 else {
                   setNote("");
+                  setSource("");
                   setChosen(t);
                 }
               }}

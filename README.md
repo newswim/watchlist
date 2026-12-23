@@ -2,7 +2,12 @@
 
 A private, ranked queue of movies and series. Filter by your streaming subscriptions and regional viewing options, keep recommendation notes, and switch between comfortable and compact layouts. See the [roadmap](ROADMAP.md).
 
-## Using Watchlist 1.1
+## Using Watchlist 1.2
+
+- **My priorities** is the default queue view. Move titles within each tier using the arrows. Other sorts compare across all tiers without changing your saved order. Ratings use the TMDB average, runtime is shortest first, and release year and date added are newest first. Ties follow your priorities. Missing values appear last. Older entries have no recorded addition date. Imports use their import time.
+- **Filters** combines maximum length, genre and streaming service with search, title type and Watch tonight. A series uses the first positive TMDB episode length or the latest episode’s runtime when available. Unknown runtimes and genres cannot match those filters. The service filter includes subscription, free and ad-supported listings. Watch tonight restricts subscriptions to your chosen services.
+- **Pick for me** opens a random matching title without changing the list. Each High priority title gets three chances, Medium gets two and Low gets one.
+- **Recommended by** saves an optional private source that you can search in the queue or history. CSV exports omit sources and notes.
 
 - Open a title and choose **Mark watched**. Keep the proposed date, edit it or clear it. **Undo** brings the last title back to its previous position. **Watched** searches by title or private note. **Return to queue** restores the same priority and note and clears the watched date. The app keeps one entry per title.
 - **Import / export** reads [Letterboxd CSV files](https://letterboxd.com/about/importing-data/) of up to 1,000 rows and 2 MB each. Select Queue or Watched before choosing the file. Review the matches and skipped rows before importing. A movie ID takes precedence over title and year. Without one, only a unique exact title and year match in the search results qualifies. Standard list dates are distinct from viewing dates. Only `WatchedDate` supplies a viewing date.

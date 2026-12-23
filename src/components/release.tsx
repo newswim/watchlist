@@ -12,7 +12,13 @@ export function Release() {
       {open && (
         <Modal title="Changelog" busy={false} close={() => setOpen(false)}>
           <div className="changes">
-            <h3>v{version} · Safer watched dates</h3>
+            <h3>v{version} · Decide what to watch</h3>
+            <p>
+              Filter by runtime, genre and streaming service. Try Pick for me or sort by rating,
+              date added, length or year. My priorities restores your custom order.
+            </p>
+            <p>Save who recommended a title and find it by searching their name.</p>
+            <h3>v1.1.1 · Safer watched dates</h3>
             <ul>
               <li>Catch incomplete dates and choose which date to keep when two edits conflict.</li>
               <li>Keep your CSV selected when switching between Queue and Watched.</li>

@@ -19,7 +19,15 @@ export const title = z.object({
 
 const watchedOn = z.iso.date().nullable();
 
-const item = title.extend({ note: text, tier, watchedOn: watchedOn.optional() });
+const source = z.string().trim().max(150).optional();
+
+const item = title.extend({
+  source,
+  addedAt: z.int().nonnegative().optional(),
+  note: text,
+  tier,
+  watchedOn: watchedOn.optional(),
+});
 
 const importedFilm = title.extend({ type: z.literal("movie"), watchedOn: watchedOn.optional() });
 
@@ -36,11 +44,11 @@ export const list = z.object({
 });
 
 export const command = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("add"), title, note: text }),
-  z.object({ action: z.literal("watch"), key: text, date: watchedOn, note: text }),
-  z.object({ action: z.literal("restore"), key: text, note: text }),
+  z.object({ action: z.literal("add"), title, note: text, source }),
+  z.object({ action: z.literal("watch"), key: text, date: watchedOn, note: text, source }),
+  z.object({ action: z.literal("restore"), key: text, note: text, source }),
   z.object({ action: z.literal("import"), films: z.array(importedFilm).min(1).max(1000) }),
-  z.object({ action: z.literal("edit"), key: text, note: text }),
+  z.object({ action: z.literal("edit"), key: text, note: text, source }),
   z.object({ action: z.literal("tier"), key: text, tier }),
   z.object({
     action: z.literal("move"),
@@ -78,7 +86,7 @@ export const empty: Snapshot = {
 
 export const key = (t: Title) => t.type + "-" + t.id;
 
-export function change(doc: List, c: Command): List {
+export function change(doc: List, c: Command, now = Date.now()): List {
   const { items } = doc;
   if (c.action === "preferences") return { ...doc, country: c.country, services: c.services };
   if (c.action === "import") {
@@ -86,7 +94,7 @@ export function change(doc: List, c: Command): List {
     const additions = c.films.flatMap((film): Item[] => {
       if (seen.has(key(film))) return [];
       seen.add(key(film));
-      return [{ ...film, tier: "Medium", note: "" }];
+      return [{ ...film, addedAt: now, tier: "Medium", note: "" }];
     });
     return { ...doc, items: [...items, ...additions] };
   }
@@ -95,7 +103,10 @@ export function change(doc: List, c: Command): List {
       ? doc
       : {
           ...doc,
-          items: [...items, { ...c.title, tier: "Medium", note: c.note }],
+          items: [
+            ...items,
+            { ...c.title, source: c.source, addedAt: now, tier: "Medium", note: c.note },
+          ],
         };
   const target = items.find((i) => key(i) === c.key);
   if (!target) return doc;
@@ -105,6 +116,7 @@ export function change(doc: List, c: Command): List {
     case "restore": {
       const updated = {
         ...target,
+        source: c.source ?? target.source,
         note: c.note,
         watchedOn: c.action === "watch" ? c.date : undefined,
       };
@@ -115,7 +127,9 @@ export function change(doc: List, c: Command): List {
     case "edit":
       return {
         ...doc,
-        items: items.map((i) => (i === target ? { ...i, note: c.note } : i)),
+        items: items.map((i) =>
+          i === target ? { ...i, source: c.source ?? i.source, note: c.note } : i,
+        ),
       };
     case "tier":
       return { ...doc, items: [...rest, { ...target, tier: c.tier }] };
@@ -134,7 +148,7 @@ export function change(doc: List, c: Command): List {
 }
 
 export const matches = (i: Item, q: string) =>
-  [i.title, i.note].some((s) => s.toLowerCase().includes(q.trim().toLowerCase()));
+  [i.title, i.note, i.source ?? ""].some((s) => s.toLowerCase().includes(q.trim().toLowerCase()));
 
 export const labels = {
   flatrate: "Subscription",

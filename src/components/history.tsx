@@ -21,7 +21,7 @@ export function History({
       {items.length > 0 && (
         <input
           type="search"
-          placeholder="Search by title or note"
+          placeholder="Title, note or source"
           aria-label="Search watched"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -40,6 +40,7 @@ export function History({
                   <Metadata title={i} />
                 </em>
                 <strong>{i.title}</strong>
+                {i.source && !compact && <small>From {i.source}</small>}
                 {i.note && !compact && <small>{i.note}</small>}
               </span>
               <time dateTime={i.watchedOn || undefined}>

@@ -29,6 +29,8 @@ export function Detail({
 }) {
   const [noteDraft, setNote] = useState<string>();
   const note = noteDraft ?? item.note;
+  const [sourceDraft, setSource] = useState<string>();
+  const source = sourceDraft ?? item.source ?? "";
   const active = inQueue(item);
   const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
   const field = useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ export function Detail({
       return;
     }
     const watchedOn = input.value || null;
-    if (await save({ action: "watch", key: key(item), date: watchedOn, note })) {
+    if (await save({ action: "watch", key: key(item), date: watchedOn, source, note })) {
       if (active) onWatched({ ...item, note, watchedOn });
       close();
     }
@@ -120,7 +122,7 @@ export function Detail({
         {!active && (
           <button
             onClick={async () => {
-              if (await save({ action: "restore", key: key(item), note })) {
+              if (await save({ action: "restore", key: key(item), source, note })) {
                 onRestore();
                 close();
               }
@@ -182,6 +184,16 @@ export function Detail({
         </>
       )}
       <label>
+        Recommended by (optional)
+        <input
+          value={source}
+          maxLength={150}
+          placeholder="Person, podcast or publication"
+          onChange={(e) => setSource(e.target.value)}
+        />
+      </label>
+      {source !== (item.source ?? "") && <small>Saved source · {item.source || "None"}</small>}
+      <label>
         Private note
         <textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
       </label>
@@ -193,7 +205,7 @@ export function Detail({
           onClick={
             active
               ? async () => {
-                  if (await save({ action: "edit", key: key(item), note })) close();
+                  if (await save({ action: "edit", key: key(item), source, note })) close();
                 }
               : saveWatched
           }

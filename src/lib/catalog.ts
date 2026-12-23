@@ -78,6 +78,10 @@ const releases = z.object({ iso_3166_1: z.string(), release_dates: z.array(certi
 const tvRating = z.object({ iso_3166_1: z.string(), rating: z.string() });
 
 export const detailsResponse = result.omit({ media_type: true }).extend({
+  genres: z.array(z.object({ name: z.string() })).nullish(),
+  runtime: z.number().nullish(),
+  episode_run_time: z.array(z.number()).nullish(),
+  last_episode_to_air: z.object({ runtime: z.number().nullish() }).nullish(),
   vote_average: z.number().min(0).max(10).nullish(),
   vote_count: z.number().nullish(),
   release_dates: z.object({ results: z.array(releases) }).optional(),
@@ -89,6 +93,8 @@ export function details(
   kind: Title["type"],
   country: string,
 ) {
+  const episode = data.episode_run_time?.find((m) => m > 0);
+  const minutes = kind === "movie" ? data.runtime : (episode ?? data.last_episode_to_air?.runtime);
   const film = data.release_dates?.results
     .find((r) => r.iso_3166_1 === country)
     ?.release_dates.filter((d) => d.certification.trim());
@@ -98,6 +104,9 @@ export function details(
       : data.content_ratings?.results.find((r) => r.iso_3166_1 === country)?.rating;
   return {
     title: titles([{ ...data, media_type: kind }])[0],
+    ...(kind === "tv" && !episode && minutes ? { latestEpisode: true } : {}),
+    runtime: minutes && minutes > 0 ? minutes : undefined,
+    genres: data.genres?.map((g) => g.name).filter(Boolean) ?? [],
     classification: classification?.trim() || undefined,
     score: data.vote_count && data.vote_average != null ? data.vote_average : undefined,
   };

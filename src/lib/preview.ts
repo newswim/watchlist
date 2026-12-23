@@ -152,7 +152,28 @@ export function preview(path: string) {
     const title = catalog[id - 1];
     if (!title || title.type !== path.slice(6).split("-")[0]) throw Error("Outside sample catalog");
     const rating = ratings[title.id];
-    return { title, score: rating.score, classification: rating.certificates[region] };
+    const runtime = [124, 50, 113, 101, 30, 145, 116, 155, 137, 52, 106, 58][id - 1];
+    const genres = [
+      ["Drama"],
+      ["Drama", "Mystery"],
+      ["Thriller"],
+      ["Drama"],
+      ["Comedy", "Drama"],
+      ["Drama"],
+      ["Science Fiction"],
+      ["Science Fiction"],
+      ["Science Fiction"],
+      ["Mystery"],
+      ["Romance"],
+      ["Drama"],
+    ][id - 1];
+    return {
+      title,
+      runtime,
+      genres,
+      score: rating.score,
+      classification: rating.certificates[region],
+    };
   }
   if (!id) return { checked: Date.now(), offers: [] };
 

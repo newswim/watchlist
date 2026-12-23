@@ -4,7 +4,11 @@ import { key, type Title } from "@/lib/model";
 import type { API } from "@/lib/api";
 import { meta } from "./title";
 
-export const MetadataContext = createContext<{ api: API; country: string } | null>(null);
+export const MetadataContext = createContext<{
+  api: API;
+  country: string;
+  queue?: Record<string, Details | null>;
+} | null>(null);
 
 export function Metadata({ title }: { title: Title }) {
   const context = useContext(MetadataContext)!;
@@ -33,7 +37,7 @@ export function Metadata({ title }: { title: Title }) {
       observer.disconnect();
     };
   }, [api, id]);
-  const info = result?.id === id ? result.value : undefined;
+  const info = context.queue?.[key(title)] ?? (result?.id === id ? result.value : undefined);
   return (
     <span ref={ref} className="metadata">
       {meta(title)}
@@ -54,6 +58,15 @@ export function Metadata({ title }: { title: Title }) {
           </span>
         </>
       )}
+      {info?.runtime && (
+        <span className="duration">
+          {" "}
+          <span aria-hidden="true">· </span>
+          {info.runtime} min
+          {info.latestEpisode ? " · latest episode" : title.type === "tv" ? " / ep" : ""}
+        </span>
+      )}
+      {!!info?.genres?.length && <span className="genres"> · {info.genres.join(", ")}</span>}
     </span>
   );
 }

@@ -54,7 +54,13 @@ test("CSV transfer preserves quoted titles and dates but excludes private notes,
   const api = {
     details: async (id: string) => {
       assert.equal(id, "movie-655");
-      return { title: film, score: undefined, classification: undefined };
+      return {
+        title: film,
+        genres: [],
+        runtime: undefined,
+        score: undefined,
+        classification: undefined,
+      };
     },
     get: async <T>() => [film] as T,
   };

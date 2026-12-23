@@ -14,6 +14,18 @@ const check = Ef.gen(function* () {
     ["movie", 27205, "Inception"],
     ["tv", 1399, "Game of Thrones"],
   ] as const) {
+    const info = yield* catalog.details([kind, id, country].join("-"));
+    assert.ok(info.genres.length && info.runtime, "Missing genres or runtime for " + name);
+    console.log(
+      name,
+      info.runtime,
+      kind === "movie"
+        ? "minutes"
+        : info.latestEpisode
+          ? "minutes in latest episode"
+          : "minutes per episode",
+      info.genres.join(", "),
+    );
     const result = yield* catalog.lookup([kind, id, country].join("-"));
     assert.ok(
       result.link && result.offers.length,
