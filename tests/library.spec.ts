@@ -12,13 +12,16 @@ test("watched series survive reload, accept a date edit and return to the queue"
   await p.getByLabel("Private note").fill("Friday finale");
   await p.getByLabel("Watched on").fill("");
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await expect(p.locator("article strong")).toHaveCount(5);
   await button(p, "Undo").click();
   await expect(p.locator("article strong").nth(1)).toHaveText("Severance");
   await p.locator("article strong").nth(1).click();
   await p.getByLabel("Watched on").fill("");
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await button(p, "Watched (1)").click();
+  await expect(button(p, "Watched (1)")).toBeFocused();
   await expect(p.getByText("Date unknown")).toBeVisible();
   await p.reload();
   await button(p, "Watched (1)").click();
@@ -30,7 +33,7 @@ test("watched series survive reload, accept a date edit and return to the queue"
   await button(p, "Save changes").click();
   await expect(p.locator("time")).toHaveAttribute("datetime", "2025-01-01");
   await p.locator(".history-row").click();
-  await button(p, "Return to queue").click();
+  await button(p, "Mark unwatched").click();
   await expect(p.getByLabel("Priority for Severance")).toHaveValue("High");
   await expect(p.locator("article strong")).toHaveCount(6);
   await expect(p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).resolves.toBe(
@@ -104,19 +107,21 @@ test("personal scores are opt-in, recover from failure and disappear on reload",
     "https://letterboxd.com/tmdb/976893",
   );
   expect(calls).toBe(0);
-  await p.getByText("Connect MDBList for scores").click();
+  await button(p, "MDBList scores and settings").click();
   await p.getByLabel("MDBList API key").fill("test-fixture");
   await button(p, "Show scores").click();
   await expect(p.getByText(/limit reached/)).toBeVisible();
   await button(p, "Retry").click();
   await expect(p.getByRole("link", { name: /Letterboxd 4.1/ })).toBeVisible();
   await expect(p.getByRole("link", { name: /Rotten Tomatoes 97%/ })).toBeVisible();
+  await button(p, "MDBList scores and settings").click();
   await expect(p.getByText("Data via MDBList")).toBeVisible();
   expect(await p.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
     "test-fixture",
   );
   await p.reload();
   await p.locator("article strong").first().click();
+  await button(p, "MDBList scores and settings").click();
   await expect(p.getByText("Connect MDBList for scores")).toBeVisible();
   expect(calls).toBe(2);
 });
@@ -124,7 +129,8 @@ test("personal scores are opt-in, recover from failure and disappear on reload",
 test("release notes are available from both footers", async ({ page: p }) => {
   for (const url of ["/", "http://127.0.0.1:4330/"]) {
     await p.goto(url);
-    await p.locator("footer").getByRole("button", { name: "Changelog v1.2.1" }).click();
+    await p.locator("footer").getByRole("button", { name: "Changelog v1.2.2" }).click();
+    await expect(p.getByText("v1.2.2 · Clearer title details")).toBeVisible();
     await expect(p.getByText("v1.1.1 · Safer watched dates")).toBeVisible();
     await expect(p.getByRole("dialog", { name: "Changelog" })).toContainText(
       "Your viewing history",
@@ -148,6 +154,7 @@ async function startHistory(p: Page) {
   await p.locator("article strong").first().click();
   await dateInput(p).fill("2024-01-02");
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await openHistory(p);
 }
 
@@ -175,6 +182,7 @@ test("a partial native date never becomes a blank history entry or export", asyn
   await removeSegment(1, "Mark watched");
   await field.fill("2024-01-02");
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await expect(button(p, "Undo")).toBeFocused();
   for (const index of [0, 1, 2]) {
     await p.reload();
@@ -268,6 +276,7 @@ test("keyboard focus follows Undo and the restored queue row", async ({ page: p 
     const id = await entry.getAttribute("id");
     await entry.press("Enter");
     await button(p, "Mark watched").press("Enter");
+    await button(p, "Move to Watched").press("Enter");
     await expect(button(p, "Undo")).toBeFocused();
     await p.keyboard.press("Enter");
     await expect(p.locator("#" + id)).toBeFocused();
@@ -298,4 +307,34 @@ test("CSV destination changes retain the selected file and recalculate dates", a
   }
   await button(p, "Import 1 to watched").click();
   await expect(p.locator("time")).toHaveAttribute("datetime", "2024-03-01");
+});
+
+test("an accidental watch can be cancelled, and a movie can be unmarked after reload", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 680 });
+  await p.goto("/");
+  const movie = p.locator("article .entry").first();
+  await movie.click();
+  await p.getByLabel("Private note").fill("Still planning to watch");
+  await button(p, "Mark watched").click();
+  await expect(button(p, "Cancel")).toBeFocused();
+  await p.keyboard.press("Escape");
+  await expect(p.getByLabel("Private note")).toHaveValue("Still planning to watch");
+  await expect(button(p, "Watched (0)")).toHaveCount(1);
+  await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
+  await expect(button(p, "Undo")).toBeVisible();
+  await p.reload();
+  await openHistory(p);
+  await button(p, "Mark unwatched").scrollIntoViewIfNeeded();
+  await expect(button(p, "Mark unwatched")).toBeInViewport({ ratio: 1 });
+  await button(p, "Mark unwatched").click();
+  await expect(movie).toBeFocused();
+  await expect(p.getByText(/marked unwatched and returned/)).toBeVisible();
+  await p.reload();
+  await expect(button(p, "Watched (0)")).toBeVisible();
+  await expect(movie).toContainText("Perfect Days");
+  await movie.click();
+  await expect(p.getByLabel("Private note")).toHaveValue("Still planning to watch");
 });

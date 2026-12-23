@@ -1,3 +1,4 @@
+import type { Operation, Result } from "./mdblist";
 import type { Details } from "./catalog.ts";
 import pLimit from "p-limit";
 import type { Command, Snapshot } from "./model.ts";
@@ -45,6 +46,10 @@ async function createAPI(config: ClientConfig) {
   const limit = pLimit(4);
   return {
     client,
+    async mdblist(input: Operation): Promise<Result> {
+      if (!client) return { status: "disabled" };
+      return (await request("mdblist", input)).json();
+    },
     details(id: string): Promise<Details> {
       const hit = lookups.get(id);
       if (hit && hit.until > Date.now()) return hit.result;

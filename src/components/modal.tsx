@@ -26,9 +26,24 @@ export function Modal({
     const dialog = ref.current!;
     dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    const header = dialog.querySelector("header")!;
+    // Tall titles should scroll with the content instead of covering focused fields.
+    const observer = new ResizeObserver(() => {
+      header.classList.toggle(
+        "tall",
+        header.offsetHeight > Math.min(140, dialog.clientHeight * 0.28),
+      );
+    });
+    if (dismissOnBackdrop) {
+      observer.observe(header);
+      observer.observe(dialog);
+    }
     // Closing before React removes the dialog restores the native opener.
-    return () => dialog.close();
-  }, []);
+    return () => {
+      observer.disconnect();
+      dialog.close();
+    };
+  }, [dismissOnBackdrop]);
   const progress = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (busy) progress.current?.focus();
@@ -50,6 +65,7 @@ export function Modal({
         if (dismiss) close();
       }}
       onCancel={(e) => {
+        e.stopPropagation();
         e.preventDefault();
         if (!busy) close();
       }}
@@ -59,7 +75,12 @@ export function Modal({
         <span role="status" ref={progress} tabIndex={-1}>
           {busy ? "Saving…" : ""}
         </span>
-        <button aria-label="Close" disabled={busy} onClick={close}>
+        <button
+          data-initial-focus={dismissOnBackdrop ? "" : undefined}
+          aria-label="Close"
+          disabled={busy}
+          onClick={close}
+        >
           ×
         </button>
       </header>

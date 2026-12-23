@@ -59,11 +59,71 @@ auth.patch("/rest/v1/watchlists", (req, res) => {
   row = req.body;
   res.json([row]);
 });
+let linked: { owner: string; sealed: string; revision: string } | undefined;
+const links = "/rest/v1/mdblist_connections";
+auth.all(links, (req, res, next) => {
+  if (
+    req.method === "POST"
+      ? req.body.client_id !== "fixture-client"
+      : req.query.client_id !== "eq.fixture-client"
+  )
+    return res.sendStatus(400);
+  next();
+});
+auth.get(links, (_, res) => res.json(linked ? [linked] : []));
+auth.post(links, (req, res) => {
+  if (req.body.owner !== user.id || req.body.sealed.includes("fixture-token"))
+    return res.sendStatus(400);
+  linked = req.body;
+  res.status(201).end();
+});
+auth.patch(links, (req, res) => {
+  if (!linked || req.query.revision !== "eq." + linked.revision) return res.json([]);
+  linked = { ...linked, ...req.body };
+  res.json([linked]);
+});
+auth.delete(links, (_, res) => {
+  res.json(linked ? [linked] : []);
+  linked = undefined;
+});
 auth.listen(4331, "127.0.0.1");
 const network = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const u = new URL(input instanceof Request ? input.url : input);
   if (u.origin === "http://127.0.0.1:4331") return network(input, init);
+  if (u.hostname === "api.mdblist.com") {
+    const fields = new URLSearchParams(String(init?.body));
+    if (u.pathname === "/oauth/token/") {
+      if (fields.get("client_id") !== "fixture-client" || fields.has("client_secret"))
+        return new Response(null, { status: 400 });
+      if (fields.get("refresh_token") === "fixture-token-refresh")
+        return Response.json({ access_token: "fixture-token-renewed", expires_in: 3600 });
+      const verifier = fields.get("code_verifier");
+      if (
+        !verifier ||
+        fields.get("code") !==
+          Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.from(verifier))).toString(
+            "base64url",
+          )
+      )
+        return new Response(null, { status: 400 });
+      return Response.json({
+        access_token: "fixture-token-original",
+        refresh_token: "fixture-token-refresh",
+        expires_in: 10,
+      });
+    }
+    if (u.pathname === "/oauth/revoke_token/") return new Response(null, { status: 200 });
+    if (new Headers(init?.headers).get("Authorization") !== "Bearer fixture-token-renewed")
+      return new Response(null, { status: 401 });
+    return Response.json({
+      ratings: [
+        { source: "letterboxd", value: 4.3 },
+        { source: "tomatoes", value: 96 },
+      ],
+      private_data: "fixture-token-sensitive",
+    });
+  }
   if (u.hostname !== "api.themoviedb.org") throw Error("Unexpected network request");
   const path = u.pathname;
   const provider = { provider_id: 22, provider_name: "Cine" };

@@ -10,7 +10,7 @@ export const MetadataContext = createContext<{
   queue?: Record<string, Details | null>;
 } | null>(null);
 
-export function Metadata({ title }: { title: Title }) {
+export function Metadata({ title, chips = false }: { title: Title; chips?: boolean }) {
   const context = useContext(MetadataContext)!;
   const id = key(title) + (context.country ? "-" + context.country : "");
   const [result, set] = useState<{ id: string; value: Details }>();
@@ -66,7 +66,16 @@ export function Metadata({ title }: { title: Title }) {
           {info.latestEpisode ? " · latest episode" : title.type === "tv" ? " / ep" : ""}
         </span>
       )}
-      {!!info?.genres?.length && <span className="genres"> · {info.genres.join(", ")}</span>}
+      {!!info?.genres?.length &&
+        (chips ? (
+          <span className="genre-chips">
+            {info.genres.map((genre) => (
+              <span key={genre}>{genre}</span>
+            ))}
+          </span>
+        ) : (
+          <span className="genres"> · {info.genres.join(", ")}</span>
+        ))}
     </span>
   );
 }

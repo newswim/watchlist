@@ -493,10 +493,191 @@ dialog .actions {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* The modal remains open under a discard prompt or score popover. */
+html:has(.title-detail:modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+}
+.title-detail::backdrop {
+  backdrop-filter: none;
+  background: #16151c99;
+}
 .title-detail {
+  width: min(92%, 640px);
   padding-top: 0;
   scroll-padding-top: min(28vh, 140px);
   overscroll-behavior: contain;
+}
+.detail-info small {
+  font-size: 15px;
+}
+.title-detail .synopsis,
+.title-detail .viewing-options p,
+.title-detail input,
+.title-detail textarea {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.title-detail .synopsis {
+  max-width: 65ch;
+  margin: 0;
+  color: #241e20;
+  background: #fffdf9;
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+:root[data-theme="dark"] .title-detail .synopsis {
+  background: #24232c;
+  color: #faf6ef;
+}
+.detail-summary {
+  display: grid;
+  gap: 14px;
+}
+.detail-info {
+  min-width: 0;
+  align-self: center;
+}
+.detail-poster {
+  padding: 0;
+  border: 0;
+  width: 124px;
+  align-self: start;
+  cursor: zoom-in;
+  grid-row: 1 / 3;
+  box-shadow: 0 3px 12px #0002;
+}
+.detail-poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+.detail-summary:has(.detail-poster) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 20px;
+}
+@media (max-width: 600px) {
+  .detail-poster {
+    width: clamp(64px, 21vw, 105px);
+    grid-row: 1;
+  }
+  .detail-summary:has(.detail-poster) {
+    column-gap: 12px;
+  }
+  .detail-summary:has(.detail-poster) .detail-info {
+    display: contents;
+  }
+  .detail-info .scores,
+  .synopsis {
+    grid-column: 1 / -1;
+  }
+}
+.genre-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.genre-chips span {
+  color: var(--selected-ink);
+  background: var(--selected);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.poster-viewer {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+.poster-viewer[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.poster-viewer::backdrop {
+  background: #100f14f5;
+  backdrop-filter: none;
+}
+.poster-viewer button {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 24px;
+  background: #191820ec;
+  border-color: #ffffff55;
+  color: white;
+}
+.poster-viewer button:hover:not(:disabled) {
+  background: #454350;
+}
+.poster-viewer button:focus-visible {
+  outline-color: white;
+}
+.poster-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 1;
+}
+.poster-viewport {
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  cursor: zoom-out;
+  --fit-width: min(
+    94vw,
+    53.333dvh,
+    max(1px, calc((100dvh - 84px - env(safe-area-inset-bottom)) * 2 / 3))
+  );
+}
+.expanded-poster {
+  flex: none;
+  margin: auto;
+  height: auto;
+  cursor: default;
+}
+.poster-zoom {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  padding: 8px 0 max(16px, env(safe-area-inset-bottom));
+}
+.poster-zoom button:nth-child(2) {
+  width: 72px;
+  font-size: 15px;
+  border-radius: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.title-detail .viewing-options {
+  margin-block: 22px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--divider);
+  line-height: 1.5;
+}
+.title-detail .viewing-options h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.title-detail .viewing-options p {
+  margin: 8px 0;
+}
+.viewing-options a {
+  display: inline-block;
+  margin-inline-end: 12px;
 }
 .title-detail header {
   position: sticky;
@@ -510,8 +691,10 @@ dialog .actions {
 .title-detail header h2 {
   font-size: clamp(24px, 5vw, 30px);
   line-height: 1.12;
-  max-height: 3.36em;
-  overflow: auto;
+  min-width: 0;
+}
+.title-detail header.tall {
+  position: static;
 }
 dialog header button {
   flex: 0 0 44px;
@@ -945,10 +1128,13 @@ dialog fieldset:disabled {
   flex: 1 1 150px;
   min-width: 0;
 }
+.watch-actions > button {
+  min-height: 50px;
+}
+
 .watch-actions .watch {
   background: var(--selected);
   color: var(--selected-ink);
-  min-height: 44px;
 }
 .sources {
   gap: 14px;
@@ -1181,4 +1367,109 @@ dialog [role="status"],
 }
 .date-guidance {
   margin-top: 14px;
+}
+
+.score-row {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.scores .sources {
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.sources a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  background: var(--input);
+  color: var(--ink);
+}
+.sources a:hover {
+  background: var(--hover);
+}
+.letterboxd-icon {
+  width: 26px;
+  height: 26px;
+  background: center / contain no-repeat url("/letterboxd-light.svg");
+}
+:root[data-theme="dark"] .letterboxd-icon {
+  background-image: url("/letterboxd-dark.svg");
+}
+.tomato-icon {
+  font-size: 21px;
+}
+@media (forced-colors: active) {
+  .sources a::before {
+    content: attr(title);
+  }
+  .letterboxd-icon,
+  .tomato-icon {
+    display: none;
+  }
+}
+.scores .score-info {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+#score-settings {
+  width: min(360px, 92vw);
+  max-height: 85dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 15px 60px #0003;
+}
+#score-settings::backdrop {
+  background: #16191455;
+}
+.score-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.score-heading button {
+  font-size: 20px;
+  line-height: 1;
+  width: 40px;
+  height: 40px;
+}
+#score-settings button:not([popoverTarget]) {
+  min-height: 44px;
+}
+#score-settings summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+#score-settings details {
+  margin-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+#score-settings small {
+  display: block;
+  margin-top: 12px;
+}
+@container page (max-width: 350px) {
+  .scores .sources {
+    font-size: 14px;
+    gap: 6px 10px;
+  }
 }

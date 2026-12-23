@@ -179,6 +179,7 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
   await names(phone).first().click();
   await phone.getByLabel("Watched on").fill("2025-01-02");
   await button(phone, "Mark watched").click();
+  await button(phone, "Move to Watched").click();
   await expect(names(phone)).toHaveText(["Dark"]);
   await computer.reload();
   await button(computer, "Watched (1)").click();

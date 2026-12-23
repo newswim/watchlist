@@ -9,10 +9,10 @@ A private, ranked queue of movies and series. Filter by your streaming subscript
 - **Pick for me** opens a random matching title without changing the list. Each High priority title gets three chances, Medium gets two and Low gets one.
 - **Recommended by** saves an optional private source that you can search in the queue or history. CSV exports omit sources and notes.
 
-- Open a title and choose **Mark watched**. Keep the proposed date, edit it or clear it. **Undo** brings the last title back to its previous position. **Watched** searches by title or private note. **Return to queue** restores the same priority and note and clears the watched date. The app keeps one entry per title.
+- Open a title and keep, edit or clear the proposed date. Choose **Mark watched** and confirm **Move to Watched**. **Undo** brings the last title back to its previous position. **Watched** searches by title or private note. Open a watched title and choose **Mark unwatched** to return it to the queue. This restores the same priority and note and clears the watched date. The app keeps one entry per title.
 - **Import / export** reads [Letterboxd CSV files](https://letterboxd.com/about/importing-data/) of up to 1,000 rows and 2 MB each. Select Queue or Watched before choosing the file. Review the matches and skipped rows before importing. A movie ID takes precedence over title and year. Without one, only a unique exact title and year match in the search results qualifies. Standard list dates are distinct from viewing dates. Only `WatchedDate` supplies a viewing date.
 - The browser parses the file locally. In connected mode it sends film IDs or title queries to Watchlist for TMDB lookup. Imports skip existing titles. Exports contain movies only, with TMDB IDs, titles, years and any watched dates. Notes stay private. Letterboxd may create diary entries from watched dates.
-- TMDB supplies audience scores and age classifications for the selected country when available. Film details link to Letterboxd by TMDB ID. Rotten Tomatoes links open a title search. To see additional scores, open **Connect MDBList for scores** in a title and enter your [personal key](https://mdblist.com/preferences/). The browser sends the key and title ID directly to MDBList when you open details. The key stays in memory until disconnect, reload or sign-out. No shared key is required. See [MDBList usage and attribution](https://docs.mdblist.com/docs/api_usage).
+- TMDB supplies audience scores and age classifications for the selected country when available. Select the poster for a full-screen viewer. Use − and + to zoom, select the percentage to fit, or press Escape to return. The [Letterboxd dots](https://letterboxd.com/about/brand/) link to the film by TMDB ID. The tomato opens a Rotten Tomatoes title search. The icons identify the sources even when no scores are available. Open **MDBList scores and settings** beside the source links. Choose **Connect MDBList** to keep scores across reloads and devices on your Watchlist account. Alternatively, a [personal key](https://mdblist.com/preferences/) stays in memory for this tab until disconnect, reload or sign-out. The browser sends that key and the title ID directly to MDBList. See [MDBList usage and attribution](https://docs.mdblist.com/docs/api_usage).
 - Open **Changelog** in the footer to see the running version and release notes.
 
 ## Local development
@@ -41,6 +41,17 @@ For a local production build, run `pnpm run build` and then `pnpm start` (port 3
 | `TMDB_TOKEN`               | Server-only TMDB API Read Access Token            |
 
 Only the Supabase URL and publishable key go to the browser. Keep database passwords, privileged keys and alternative TMDB credentials out of the app environment.
+
+### Optional MDBList connection
+
+1. Apply [the connection migration](supabase/migrations/202612230001_mdblist.sql) after the watchlists migration, then apply [per-client storage](supabase/migrations/202612230002_mdblist_clients.sql) before linking accounts.
+2. Use the [Watchlist public PKCE registration](https://mdblist.com/developer/apps/1815/) for production. Set `MDBLIST_CLIENT_ID` to its public ID and `MDBLIST_REDIRECT_URI` to `https://mywatchlist.cool/api/mdblist/callback`. No client secret is needed. Other origins require their own registered callback.
+3. Set `MDBLIST_ENCRYPTION_KEY` to a stable, environment-specific 32-byte key encoded in Base64. Generate it privately with `openssl rand -base64 32`. Keep it server-side. Replacing it requires users to reconnect.
+4. Run `pnpm build` and `pnpm e2e` to exercise simulated consent, renewal and disconnect locally. The production registration accepts only the production callback.
+
+For local sign-in use [Watchlist Local](https://mdblist.com/developer/apps/1816/) with its own public client ID, a separate encryption key and `http://127.0.0.1:4317/api/mdblist/callback` in the ignored `.env.local`. Open the app on that same host and port. Local and production connections are independent, even for the same Watchlist account.
+
+[MDBList authorization](https://api.mdblist.com/docs/authentication/) requires read and write permission. Watchlist only reads ratings for opened titles. The server encrypts tokens before saving them in the account’s own connection row. Disconnect deletes the row and attempts to revoke the refresh token. Check [MDBList preferences](https://mdblist.com/preferences/#api) to revoke access directly if needed.
 
 ### Vercel
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Cause, Exit, Data as D, Effect as Ef, Layer as L, ManagedRuntime as MR } from "effect";
 import { FetchHttpClient as Fetch } from "effect/http";
 import { readConfig } from "./config.ts";
@@ -35,7 +35,7 @@ const authenticate = Ef.fn("authenticate")(function* (
   });
   if (error && (!error.status || error.status >= 500)) return yield* new AuthUnavailable();
   if (error || !data.user || data.user.is_anonymous) return yield* new Unauthorized();
-  return Watchlists.forOwner(db, data.user.id);
+  return { db, owner: data.user.id };
 });
 
 function failure(error: RequestError | Unauthorized | AuthUnavailable) {
@@ -58,9 +58,12 @@ function failure(error: RequestError | Unauthorized | AuthUnavailable) {
   }
 }
 
-async function withAccount(
+export async function withAccount(
   request: Request,
-  handle: (repo: Watchlists["Service"]) => Ef.Effect<unknown, RequestError, Catalog>,
+  handle: (account: {
+    db: SupabaseClient;
+    owner: string;
+  }) => Ef.Effect<unknown, RequestError, Catalog>,
 ) {
   const authorization = request.headers.get("authorization");
   if (!config || !runtime || !authorization?.startsWith("Bearer "))
@@ -89,5 +92,7 @@ export function withWatchlists(
   request: Request,
   action: Ef.Effect<unknown, InvalidRequest | StorageError | Conflict, Watchlists>,
 ) {
-  return withAccount(request, (repo) => Ef.provideService(action, Watchlists, repo));
+  return withAccount(request, ({ db, owner }) =>
+    Ef.provideService(action, Watchlists, Watchlists.forOwner(db, owner)),
+  );
 }

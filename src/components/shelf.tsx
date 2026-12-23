@@ -68,11 +68,13 @@ export function Shelf({ api }: { api: API }) {
   const restored = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (recent) undoButton.current?.focus();
-    else if (restored.current) {
+  }, [recent]);
+  useLayoutEffect(() => {
+    if (restored.current) {
       document.getElementById(restored.current)?.focus();
       restored.current = null;
     }
-  }, [recent]);
+  }, [recent, history]);
   const selected = all.find((i) => key(i) === view);
   const tonight = filter === "Watch tonight";
   const custom = sort === "My priorities";
@@ -407,8 +409,10 @@ export function Shelf({ api }: { api: API }) {
                 onWatched={remember}
                 onSaved={afterEdit}
                 onRestore={() => {
+                  restored.current = "entry-" + key(selected);
                   remember(undefined);
                   clear();
+                  setNotice(selected.title + " marked unwatched and returned to your queue.");
                   setHistory(false);
                 }}
                 availability={get(key(selected))}

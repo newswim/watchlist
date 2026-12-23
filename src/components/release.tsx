@@ -12,7 +12,21 @@ export function Release() {
       {open && (
         <Modal title="Changelog" busy={false} close={() => setOpen(false)}>
           <div className="changes">
-            <h3>v{version} · Safer title edits</h3>
+            <h3>v{version} · Clearer title details</h3>
+            <p>
+              Read the synopsis and compare viewing options in a wider panel. Scroll through details
+              without moving the queue behind them.
+            </p>
+            <p>
+              Open the poster full screen and zoom in for a closer look. Scan genres and see viewing
+              options before marking a title watched. Use the information button beside the ratings
+              to manage MDBList scores.
+            </p>
+            <p>
+              Confirm before moving a title to Watched. Choose Mark unwatched to put it back in your
+              queue.
+            </p>
+            <h3>v1.2.1 · Safer title edits</h3>
             <p>
               Click outside a title to close it. If you’ve made changes, choose whether to keep
               editing or discard them. The close button stays in reach on long pages.

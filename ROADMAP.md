@@ -51,9 +51,17 @@ The [retest](docs/quality/2026-12-22-v1.1.1.md) verified date validation and con
 
 Confirm dismissal of unsaved title edits, clarify watched dates, and show progress during bounded listing retries. The [local UX review](docs/quality/2026-12-22-v1.2.1.md) scored 84/100. Shortcuts to failed actions and watched dates passed the [release retest](docs/quality/2026-12-22-v1.2.1-retest.md) at 85.25/100. Next, observe first-time users and check mobile screen reader feedback.
 
+## V1.2.2 · Make title details easier to read
+
+The [local UX retest](docs/quality/2026-12-23-v1.2.2.md) scored 86.5/100. Title details now open up to 640 px wide with a contrasting synopsis, expandable poster, genre chips and accessible rating icons. Chrome and WebKit preserved the background scroll position. The [release review](docs/quality/2026-12-23-v1.2.2.md#release-review--live-ratings-and-poster-zoom) verified account-linked ratings after a fresh sign-in and poster zoom from fit to 300%. Physical trackpad and reader checks remain open.
+
+See the [measurements and design](openspec/changes/refine-title-details-and-ranking/design.md) and [detail scenarios](openspec/changes/refine-title-details-and-ranking/specs/title-details/spec.md).
+
 ## V1.3 · Personalize the library
 
-Consider personal ratings, post-watch notes, repeat viewings, in-progress series, custom lists and tags. Add drag-and-drop ordering while retaining keyboard controls.
+First, add drag-and-drop in the full **My priorities** queue. Drop at an exact position within or between High, Medium and Low, including empty tiers. Keep keyboard and tap controls. Evaluate Pragmatic drag and drop on phones and long lists. See [placement scenarios](openspec/changes/refine-title-details-and-ranking/specs/queue-placement/spec.md) and the [phased checklist](openspec/changes/refine-title-details-and-ranking/tasks.md).
+
+Consider personal ratings, post-watch notes, repeat viewings, in-progress series, custom lists and tags.
 
 ## V1.4 · Make titles easier to catch
 

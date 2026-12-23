@@ -1,3 +1,4 @@
+import { DetailPoster } from "./detail-poster";
 import { Modal } from "./modal";
 import { Scores } from "./scores";
 import { Metadata } from "./metadata";
@@ -59,6 +60,7 @@ export function Detail({
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [confirmWatch, setConfirmWatch] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dateEdited = incomplete || date !== savedDate;
   const dirty = note !== item.note || source !== (item.source ?? "") || dateEdited;
@@ -73,7 +75,7 @@ export function Detail({
       !active && (blocked || incomplete)
         ? dateTarget
         : { label: saveLabel, id: "detail-saveButton" },
-    restore: active ? dateTarget : { label: "Return to queue", id: "detail-restore" },
+    restore: active ? dateTarget : { label: "Mark unwatched", id: "detail-restore" },
     remove: { label: "Confirm removal", id: "detail-removal" },
   };
   const target = attempt && actions[attempt];
@@ -83,12 +85,16 @@ export function Detail({
     else close();
   }
 
-  async function saveWatched() {
+  async function saveWatched(confirmed = false) {
     const input = field.current!;
     if (blocked) return;
     if (!input.validity.valid) {
       setIncomplete(true);
       input.focus();
+      return;
+    }
+    if (active && !confirmed) {
+      setConfirmWatch(true);
       return;
     }
     setAttempt(active ? "mark" : "save");
@@ -110,11 +116,71 @@ export function Detail({
             </button>
           ),
         )}
-        <small>
-          <Metadata title={item} />
-        </small>
-        <Scores title={item} token={token} connect={connect} />
-        <p>{item.overview}</p>
+        <div className="detail-summary">
+          {item.poster && <DetailPoster title={item.title} path={item.poster} />}
+          <div className="detail-info">
+            <small>
+              <Metadata title={item} chips />
+            </small>
+            <Scores title={item} token={token} connect={connect} />
+          </div>
+          {item.overview && <p className="synopsis">{item.overview}</p>}
+        </div>
+        <div className="viewing-options">
+          <h3>Where to watch {country}</h3>
+          {!country
+            ? "Set your country in Services."
+            : availability === null
+              ? "Unverified"
+              : !availability
+                ? "Checking…"
+                : !availability.offers.length
+                  ? "No listings found"
+                  : Object.entries(labels).map(([mode, label]) => {
+                      const group = availability.offers.filter((o) => o.mode === mode);
+                      return (
+                        group.length > 0 && (
+                          <p key={mode}>
+                            <b>{label}</b> ·{" "}
+                            {group
+                              .map(
+                                (o) =>
+                                  o.name +
+                                  (mode === "flatrate" && services.includes(o.id) ? " ✓" : ""),
+                              )
+                              .join(", ")}
+                          </p>
+                        )
+                      );
+                    })}
+          {country && (
+            <>
+              <p>
+                <small>
+                  JustWatch ·{" "}
+                  {availability &&
+                    "Checked " + new Date(availability.checked).toLocaleString() + " · "}
+                  Plans {item.type === "tv" ? "and available seasons " : ""}can vary.
+                </small>
+              </p>
+              {availability?.link && (
+                <a href={availability.link} target="_blank" rel="noreferrer">
+                  Viewing guide ↗
+                </a>
+              )}
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  await refresh();
+                  setBusy(false);
+                }}
+              >
+                {busy ? "Checking…" : "Refresh listings"}
+              </button>
+            </>
+          )}
+        </div>
         <div className="watch-actions">
           <label>
             Watched on (optional)
@@ -137,9 +203,27 @@ export function Detail({
               }}
             />
           </label>
-          {active && (
-            <button id="detail-mark" className="watch" disabled={blocked} onClick={saveWatched}>
+          {active ? (
+            <button
+              id="detail-mark"
+              className="watch"
+              disabled={blocked}
+              onClick={() => saveWatched()}
+            >
               Mark watched
+            </button>
+          ) : (
+            <button
+              id="detail-restore"
+              onClick={async () => {
+                setAttempt("restore");
+                if (await save({ action: "restore", key: key(item), source, note })) {
+                  onRestore();
+                  close();
+                }
+              }}
+            >
+              Mark unwatched
             </button>
           )}
           {(incomplete || future) && (
@@ -168,80 +252,13 @@ export function Detail({
               </button>
             </div>
           )}
-          {!active && (
-            <button
-              id="detail-restore"
-              onClick={async () => {
-                setAttempt("restore");
-                if (await save({ action: "restore", key: key(item), source, note })) {
-                  onRestore();
-                  close();
-                }
-              }}
-            >
-              Return to queue
-            </button>
-          )}
         </div>
-        <h3>Where to watch {country}</h3>
-        {!country
-          ? "Set your country in Services."
-          : availability === null
-            ? "Unverified"
-            : !availability
-              ? "Checking…"
-              : !availability.offers.length
-                ? "No listings found"
-                : Object.entries(labels).map(([mode, label]) => {
-                    const group = availability.offers.filter((o) => o.mode === mode);
-                    return (
-                      group.length > 0 && (
-                        <p key={mode}>
-                          <b>{label}</b> ·{" "}
-                          {group
-                            .map(
-                              (o) =>
-                                o.name +
-                                (mode === "flatrate" && services.includes(o.id) ? " ✓" : ""),
-                            )
-                            .join(", ")}
-                        </p>
-                      )
-                    );
-                  })}
-        {country && (
-          <>
-            <p>
-              <small>
-                JustWatch ·{" "}
-                {availability &&
-                  "Checked " + new Date(availability.checked).toLocaleString() + " · "}
-                Plans {item.type === "tv" ? "and available seasons " : ""}can vary.
-              </small>
-            </p>
-            {availability?.link && (
-              <a href={availability.link} target="_blank" rel="noreferrer">
-                Viewing guide ↗
-              </a>
-            )}
-            <button
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                await refresh();
-                setBusy(false);
-              }}
-            >
-              {busy ? "Checking…" : "Refresh listings"}
-            </button>
-          </>
-        )}
         <label>
           Recommended by (optional)
           <input
             value={source}
             maxLength={150}
-            placeholder="Person, podcast or publication"
+            placeholder="Name or source"
             onChange={(e) => setSource(e.target.value)}
           />
         </label>
@@ -280,7 +297,7 @@ export function Detail({
                       close();
                     }
                   }
-                : saveWatched
+                : () => saveWatched()
             }
           >
             {saveLabel}
@@ -297,6 +314,29 @@ export function Detail({
           </button>
         </div>
       </Modal>
+      {confirmWatch && active && (
+        <Modal title="Mark as watched?" busy={saving} close={() => setConfirmWatch(false)}>
+          <p>
+            Move <strong>{item.title}</strong> from your queue to Watched
+            {date ? " on " + new Date(date + "T00:00:00").toLocaleDateString() : " without a date"}?
+          </p>
+          <div className="actions">
+            <button data-initial-focus onClick={() => setConfirmWatch(false)}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              onClick={(event) => {
+                event.currentTarget.closest("dialog")?.close();
+                setConfirmWatch(false);
+                void saveWatched(true);
+              }}
+            >
+              Move to Watched
+            </button>
+          </div>
+        </Modal>
+      )}
       {confirmDiscard && (
         <Modal title="Discard changes?" busy={false} close={() => setConfirmDiscard(false)}>
           <p>

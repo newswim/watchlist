@@ -80,6 +80,7 @@ test("recommendation sources survive history and new additions sort ahead of leg
   await rows(p).click();
   await p.getByLabel("Recommended by").fill("Cinema podcast");
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await button(p, "Watched (1)").click();
   await p.getByLabel("Search watched").fill("podcast");
   await p.locator(".history-row").click();
@@ -102,6 +103,7 @@ test("phone match count, filter summary and service survive the last match", asy
   await expect(count).toContainText("Hulu");
   await button(p, "Pick for me").click();
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await expect(count).toContainText("0 of 5");
   await expect(p.getByRole("heading", { name: "No matching titles on Hulu" })).toBeVisible();
   await button(p, "Filters · 1").click();
@@ -139,6 +141,7 @@ test("compact matching snippets and focus follow edits in queue and history", as
   await search.fill("Radio");
   await rows(p).click();
   await button(p, "Mark watched").click();
+  await button(p, "Move to Watched").click();
   await button(p, "Watched (1)").click();
   const history = p.getByLabel("Search watched");
   await history.fill("Radio");

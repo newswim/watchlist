@@ -552,6 +552,7 @@ test("a touch outside details closes only clean edits at phone width", async ({
     await expect(page.getByLabel("Watched on")).toHaveValue("2024-01-02");
     await page.screenshot({ path: testInfo.outputPath("mark.png") });
     await button(page, "Mark watched").tap();
+    await button(page, "Move to Watched").tap();
     await button(page, "Watched (1)").tap();
     await expect(page.locator(".history-row time")).toHaveAttribute("datetime", "2024-01-02");
   } finally {
@@ -575,10 +576,10 @@ test("date navigation repairs an invalid date and never writes on its own", asyn
   expect(await page.evaluate(() => localStorage.getItem("watchlist-preview-v1"))).toBeNull();
 });
 
-for (const action of ["Mark watched", "Return to queue", "Confirm removal"]) {
+for (const action of ["Mark watched", "Mark unwatched", "Confirm removal"]) {
   test("failure shortcut only focuses " + action, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    const history = action === "Return to queue";
+    const history = action === "Mark unwatched";
     const item = {
       ...firstTitle,
       overview: "Long description. ".repeat(90),
@@ -599,6 +600,7 @@ for (const action of ["Mark watched", "Return to queue", "Confirm removal"]) {
     if (action === "Confirm removal") await button(page, "Remove").click();
     const target = button(page, action);
     await target.click();
+    if (action === "Mark watched") await button(page, "Move to Watched").click();
     const shortcut = button(page, "Go to " + action);
     await expect(shortcut).toBeInViewport();
     await shortcut.click();
@@ -607,3 +609,262 @@ for (const action of ["Mark watched", "Return to queue", "Confirm removal"]) {
     expect(writes).toBe(1);
   });
 }
+
+test("MDBList consent preserves drafts, refreshes and follows the account across devices", async ({
+  page,
+  browser,
+  context,
+}, testInfo) => {
+  const state: Snapshot = {
+    version: 1,
+    document: { country: "", items: [firstTitle], services: [] },
+  };
+  const open = async (p: Page) => {
+    await p.locator(".entry").click();
+    await button(p, "MDBList scores and settings").click();
+  };
+  const origin = "http://127.0.0.1:4330";
+  let cancel = true;
+  await context.route("https://mdblist.com/oauth/authorize/**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("code_challenge_method")).toBe("S256");
+    expect(params.get("redirect_uri")).toBe(origin + "/api/mdblist/callback");
+    const callback = new URL(params.get("redirect_uri")!);
+    callback.searchParams.set("state", params.get("state")!);
+    if (!cancel) callback.searchParams.set("code", params.get("code_challenge")!);
+    else callback.searchParams.set("error", "access_denied");
+    await route.fulfill({ status: 302, headers: { location: callback.href } });
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await account(page, () => state);
+  await page.locator(".entry").click();
+  await page.getByLabel("Private note").fill("Unsent edit");
+  const info = button(page, "MDBList scores and settings");
+  await info.press("Enter");
+  const link = button(page, "Connect MDBList");
+  await expect(link).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("connect.png") });
+  await link.click();
+  await expect(page.getByText(/Connection cancelled/)).toBeVisible();
+  cancel = false;
+  await link.click();
+  const rating = page.getByRole("link", { name: /Letterboxd 4.3/ });
+  await expect(rating).toBeVisible();
+  await expect(page.getByLabel("Private note")).toHaveValue("Unsent edit");
+  await page.reload();
+  await page.locator(".entry").click();
+  await expect(rating).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("linked.png") });
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
+    "fixture-token",
+  );
+  const phone = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 812 } });
+  try {
+    await account(phone, () => state);
+    await open(phone);
+    await expect(phone.getByText(/Data via MDBList/)).toBeVisible();
+    await button(phone, "Disconnect MDBList").tap();
+    await expect(phone.getByRole("dialog", { name: "MDBList settings" })).toBeHidden();
+    await page.reload();
+    await open(page);
+    await expect(link).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeHidden();
+    await expect(page.getByLabel("Private note")).toBeVisible();
+  } finally {
+    await phone.close();
+  }
+});
+
+test("MDBList binds consent to the account, origin and state", async ({ request }) => {
+  const origin = "http://127.0.0.1:4330";
+  const post = (data: object, user = "fixture", from = origin) =>
+    request.post(origin + "/api/mdblist", {
+      headers: { Origin: from, Authorization: user ? "Bearer " + user : "" },
+      data,
+    });
+  const start = { action: "start" };
+  expect((await post(start, "")).status()).toBe(401);
+  expect(await (await post(start, "fixture", "https://example.org")).json()).toEqual({
+    status: "disabled",
+  });
+  const response = await post(start);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  const { state, ticket, url } = await response.json();
+  const finish = {
+    action: "finish",
+    state,
+    ticket,
+    code: new URL(url).searchParams.get("code_challenge"),
+  };
+  expect(await (await post(finish, "other")).json()).toEqual({ status: "expired" });
+  expect(await (await post({ ...finish, state: "a".repeat(43) })).json()).toEqual({
+    status: "expired",
+  });
+});
+
+test("title details lock a scrolled queue until the last dialog closes", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 650 });
+  await page.goto("/");
+  const entry = page.locator(".entry").first();
+  await entry.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const offset = () => page.evaluate(() => scrollY);
+  const before = await offset();
+  expect(before).toBeGreaterThan(0);
+  await entry.press("Enter");
+  const detail = page.locator(".title-detail");
+  await expect(button(page, "Close")).toBeFocused();
+  await expect(detail).toHaveCSS("width", "640px");
+  await expect(detail.locator(".synopsis")).toHaveCSS("font-size", "16px");
+  await expect(detail.locator(".sources a").last()).toHaveAccessibleName(/^Rotten Tomatoes/);
+  await page.screenshot({ path: info.outputPath("wide.png") });
+  await button(page, "MDBList scores and settings").click();
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeVisible();
+  await page.mouse.move(640, 350);
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(() => detail.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.move(4, 350);
+  await page.mouse.wheel(0, 500);
+  await page.getByLabel("Private note").fill("Keep my place");
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Keep editing")).toBeFocused();
+  await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Private note")).toHaveValue("Keep my place");
+  expect(await offset()).toBe(before);
+  await page.keyboard.press("Escape");
+  await button(page, "Discard").click();
+  await expect(entry).toBeFocused();
+  expect(await offset()).toBe(before);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(offset).toBeGreaterThan(before);
+});
+
+test("details reflow with enlarged text and long titles", async ({ page }, info) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  await account(page, () => ({
+    version: 1,
+    document: {
+      country: "",
+      services: [],
+      items: [
+        {
+          ...firstTitle,
+          title: "A very long title ".repeat(6),
+          overview: "A synopsis. ".repeat(30),
+        },
+      ],
+    },
+  }));
+  await page.addStyleTag({ content: "html {zoom:2}" });
+  await page.locator(".entry").first().click();
+  const detail = page.locator(".title-detail");
+  await expect(detail).toBeVisible();
+  expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(detail.locator("header")).toHaveCSS("position", "static");
+  expect(await detail.locator("h2").evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(
+    true,
+  );
+  await page.screenshot({ path: info.outputPath("double.png") });
+  await button(page, "Save changes").focus();
+  await expect(button(page, "Save changes")).toBeInViewport({ ratio: 1 });
+});
+
+test("detail posters expand on demand without losing drafts or covering ratings", async ({
+  page,
+}, info) => {
+  let large = 0;
+  await page.route("**/_next/image**", (r) => {
+    if (decodeURIComponent(r.request().url()).includes("w780")) large++;
+    return r.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="teal"/></svg>',
+    });
+  });
+  await page.route("**/api/title/**", (r) =>
+    r.fulfill({
+      json: {
+        classification: "PG",
+        score: 7.6,
+        runtime: 92,
+        genres: ["Comedy", "Drama", "Romance"],
+      },
+    }),
+  );
+  await page.route("**/api/mdblist", (r) =>
+    r.fulfill({
+      json: {
+        status: "connected",
+        ratings: [
+          { source: "letterboxd", value: 4.1 },
+          { source: "tomatoes", value: 100 },
+        ],
+      },
+    }),
+  );
+  await account(page, () => ({
+    version: 1,
+    document: {
+      country: "US",
+      services: [],
+      items: [
+        { ...firstTitle, poster: "/fixture.jpg", overview: "A linguist makes first contact." },
+      ],
+    },
+  }));
+  await page.locator(".entry").click();
+  const detail = page.locator("dialog.title-detail").first();
+  await expect(detail.locator(".genre-chips span")).toHaveText(["Comedy", "Drama", "Romance"]);
+  await expect(page.getByRole("link", { name: "Rotten Tomatoes 100%" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Letterboxd 4.1/5" })).toBeVisible();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 750 });
+    expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(
+      await detail.evaluate(
+        (el) =>
+          el.querySelector(".viewing-options")!.getBoundingClientRect().bottom <=
+          el.querySelector(".watch-actions")!.getBoundingClientRect().top,
+      ),
+    ).toBe(true);
+    await page.screenshot({ path: info.outputPath("poster" + width + ".png") });
+  }
+  expect(large).toBe(0);
+  await page.getByLabel("Private note").fill("Keep this draft");
+  const trigger = button(page, "Expand poster for Arrival");
+  await trigger.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Poster" })).toBeVisible();
+  await expect.poll(() => large).toBeGreaterThan(0);
+  const viewer = page.locator("body > dialog.poster-viewer");
+  await expect(viewer).toHaveCSS("width", "320px");
+  await expect(viewer).toHaveCSS("height", "750px");
+  await expect(detail.locator("dialog")).toHaveCount(0);
+  await expect(button(page, "Close poster")).toBeFocused();
+  const poster = viewer.locator("img");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => Math.round((await poster.boundingBox())!.height)).toBe(720);
+  await button(page, "Zoom in").click();
+  await expect(button(page, "Fit poster")).toHaveText("150%");
+  await expect.poll(async () => Math.round((await poster.boundingBox())!.height)).toBe(1080);
+  await button(page, "Zoom out").click();
+  await expect(button(page, "Zoom out")).toBeDisabled();
+  await page.setViewportSize({ width: 320, height: 750 });
+  for (let i = 0; i < 4; i++) await button(page, "Zoom in").click();
+  await expect(button(page, "Zoom in")).toBeDisabled();
+  expect(
+    await viewer
+      .locator(".poster-viewport")
+      .evaluate((el) => el.scrollLeft > 0 && el.scrollTop > 0),
+  ).toBe(true);
+  await button(page, "Fit poster").click();
+  await expect(button(page, "Fit poster")).toHaveText("100%");
+  await expect(poster).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(page.getByLabel("Private note")).toHaveValue("Keep this draft");
+  await trigger.click();
+  await page.mouse.click(2, 250);
+  await expect(page.getByRole("dialog", { name: "Poster" })).toBeHidden();
+  await expect(detail).toBeVisible();
+});
