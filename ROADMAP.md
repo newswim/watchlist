@@ -34,6 +34,27 @@ The [V1.1 change](openspec/changes/watchlist-v1-1/specs/library/spec.md) adds th
 - Display regional age classifications and TMDB averages by the year. Link to Rotten Tomatoes search and offer Letterboxd and Rotten Tomatoes scores through each user’s optional MDBList key.
 - Display the app version and changelog in the signed-in and signed-out footers.
 
-## Later candidates
+## V1.1.1 · Protect history and improve small controls
 
-Consider availability alerts, repeat viewing history and personal ratings. Keep social feeds and automatic two-way sync outside the current plan.
+The [retest](docs/quality/2026-12-22-v1.1.1.md) verified date validation and conflict handling, CSV selection, keyboard focus and control spacing. Real-device and human observation remain open.
+
+## V1.2 · Decide what to watch
+
+- Show movie runtime, typical episode length and genres when available.
+- Combine runtime, genre and streaming service with existing search, title type and Watch tonight.
+- Default to **My priorities**. Keep the saved tier and custom order intact while browsing by TMDB rating, date added, runtime or release year. Return to the original ordering with one selection.
+- Save and search a private recommendation source alongside each note.
+- Offer **Pick for me** across the current matches, weighted by priority.
+- Verify legacy queues, missing metadata, combined filters, custom order after reload, compact layouts and keyboard access.
+
+## V1.3 · Personalize the library
+
+Consider personal ratings, post-watch notes, repeat viewings, in-progress series, custom lists and tags. Add drag-and-drop ordering while retaining keyboard controls.
+
+## V1.4 · Make titles easier to catch
+
+Explore opt-in availability alerts, direct streaming links where supported, installation as a progressive web app and mobile sharing into Watchlist.
+
+## Longer term
+
+Explore shared household lists, a browser extension, a release calendar and optional suggestions based on viewing history. Keep social feeds and automatic two-way sync outside the plan.
