@@ -57,7 +57,7 @@ export function useWatchlist(api: API) {
       if (r.conflict) warn("List changed elsewhere. Review the new list and retry.");
       return !r.conflict;
     } catch {
-      warn("Could not save. Please retry.");
+      warn("Could not save. Check your connection and try the action again.");
       return false;
     } finally {
       writing.current = false;

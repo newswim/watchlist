@@ -486,8 +486,48 @@ dialog::backdrop {
 dialog header {
   margin-bottom: 20px;
 }
+.title-detail .actions {
+  margin-top: 14px;
+}
+dialog .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.title-detail {
+  padding-top: 0;
+  scroll-padding-top: min(28vh, 140px);
+  overscroll-behavior: contain;
+}
+.title-detail header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--divider);
+  padding: 12px 0;
+  gap: 8px;
+}
+.title-detail header h2 {
+  font-size: clamp(24px, 5vw, 30px);
+  line-height: 1.12;
+  max-height: 3.36em;
+  overflow: auto;
+}
 dialog header button {
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--paper);
+  border-radius: 50%;
   font-size: 24px;
+}
+@media (max-height: 520px) {
+  .title-detail header {
+    position: static;
+  }
+  .title-detail {
+    scroll-padding-top: 0;
+  }
 }
 h2 {
   font-size: 34px;
@@ -580,8 +620,11 @@ a,
   .hero {
     margin: 34px 0 18px;
   }
-  h1 {
-    font-size: clamp(29px, 8vw, 48px);
+  .hero h1 {
+    font-size: clamp(29px, 8.75cqw, 48px);
+  }
+  .hero button {
+    flex-shrink: 0;
   }
   sup {
     font-size: 12px;
@@ -1104,4 +1147,38 @@ dialog [role="status"],
 
 #service-filter {
   text-overflow: ellipsis;
+}
+
+.coverage button[aria-disabled="true"] {
+  cursor: progress;
+  color: var(--muted);
+}
+.listing-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.listing-progress progress {
+  flex: 1 1 100px;
+  min-width: 0;
+  height: 10px;
+  accent-color: var(--focus);
+}
+.title-detail .jump {
+  display: block;
+  min-height: 44px;
+  margin-top: 8px;
+  background: var(--selected);
+  color: var(--selected-ink);
+}
+.title-detail .jump:hover {
+  background: var(--hover);
+  text-decoration: underline;
+}
+.date-guidance {
+  margin-top: 14px;
 }

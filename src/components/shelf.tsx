@@ -31,6 +31,7 @@ export function Shelf({ api }: { api: API }) {
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
+  const [retrying, setRetrying] = useState(false);
   const [notice, setNotice] = useState("");
   const [chosenService, selectService] = useState<Service>();
   const focusSearch = useRef(false);
@@ -134,19 +135,20 @@ export function Shelf({ api }: { api: API }) {
     else setFilter(next);
   }
 
-  const alert = error && (
-    <p role="alert">
-      {error}{" "}
-      <button
-        onClick={() => {
-          warn("");
-          load();
-        }}
-      >
-        Refresh
-      </button>
-    </p>
-  );
+  const renderAlert = (shortcut?: React.ReactNode) =>
+    error && (
+      <p role="alert">
+        {error} {shortcut}
+        <button
+          onClick={() => {
+            warn("");
+            load();
+          }}
+        >
+          Refresh list
+        </button>
+      </p>
+    );
   const pending = country ? base.filter((i) => get(key(i)) === undefined).length : 0,
     failed = base.filter((i) => get(key(i)) === null);
   const logout = api.client && (
@@ -182,7 +184,7 @@ export function Shelf({ api }: { api: API }) {
             ＋ Add title
           </button>
         </header>
-        {!view && alert}
+        {!view && renderAlert()}
         {state && (
           <>
             <div className="library">
@@ -304,14 +306,34 @@ export function Shelf({ api }: { api: API }) {
                     to watch.
                   </p>
                 )}
-                {(availabilityFilter || expanded) && country && pending > 0 && (
-                  <p role="status">Checking {pending} titles…</p>
+                {(availabilityFilter || expanded || retrying) && country && pending > 0 && (
+                  <div className="listing-progress">
+                    <progress
+                      aria-label="Listings checked"
+                      value={base.length - pending}
+                      max={base.length}
+                    />
+                    <small>
+                      Checking listings · {base.length - pending} of {base.length}
+                    </small>
+                  </div>
                 )}
-                {failed.length > 0 && (
+                {(failed.length > 0 || retrying) && (
                   <p className="coverage" role="status">
-                    Incomplete coverage · {failed.length} unverified.{" "}
-                    <button onClick={() => failed.forEach((i) => void refresh(key(i)))}>
-                      Retry
+                    {!retrying && <>Incomplete coverage · {failed.length} unverified. </>}
+                    <button
+                      aria-disabled={retrying}
+                      onClick={async (event) => {
+                        if (retrying) return;
+                        const trigger = event.currentTarget;
+                        setRetrying(true);
+                        await Promise.all(failed.map((i) => refresh(key(i))));
+                        if (document.activeElement === trigger)
+                          document.getElementById("queue-sort")?.focus();
+                        setRetrying(false);
+                      }}
+                    >
+                      {retrying ? "Retrying listings…" : "Retry"}
                     </button>
                   </p>
                 )}
@@ -374,85 +396,88 @@ export function Shelf({ api }: { api: API }) {
                 )}
               </>
             )}
-            {view && (
-              <Modal
-                busy={busy}
-                title={
-                  view === "transfer"
-                    ? "Letterboxd CSV"
-                    : view === "credits"
-                      ? "Credits"
-                      : selected?.title ||
-                        (view === "add"
+            {selected ? (
+              <Detail
+                key={key(selected)}
+                item={selected}
+                saving={busy}
+                renderAlert={renderAlert}
+                token={token}
+                connect={connect}
+                onWatched={remember}
+                onSaved={afterEdit}
+                onRestore={() => {
+                  remember(undefined);
+                  clear();
+                  setHistory(false);
+                }}
+                availability={get(key(selected))}
+                services={services}
+                country={country}
+                save={save}
+                close={close}
+                refresh={() => refresh(key(selected))}
+              />
+            ) : (
+              view && (
+                <Modal
+                  busy={busy}
+                  title={
+                    view === "transfer"
+                      ? "Letterboxd CSV"
+                      : view === "credits"
+                        ? "Credits"
+                        : view === "add"
                           ? "Add a title"
                           : choosingServices
                             ? "Where you watch"
-                            : "Title removed")
-                }
-                close={close}
-              >
-                {alert}
-                {view === "transfer" ? (
-                  <Transfer
-                    api={api}
-                    items={all}
-                    save={save}
-                    done={(watched) => {
-                      clear();
-                      setHistory(watched);
-                      close();
-                    }}
-                  />
-                ) : view === "credits" ? (
-                  <Credits />
-                ) : view === "add" ? (
-                  <Search
-                    api={api}
-                    items={all}
-                    open={show}
-                    save={save}
-                    close={() => {
-                      setHistory(false);
-                      clear();
-                      close();
-                    }}
-                  />
-                ) : choosingServices ? (
-                  <Preferences
-                    api={api}
-                    services={services}
-                    country={country}
-                    save={save}
-                    close={() => {
-                      setFilters((f) => ({ ...f, provider: 0 }));
-                      if (view === "tonight") setFilter("Watch tonight");
-                      close();
-                    }}
-                  />
-                ) : selected ? (
-                  <Detail
-                    key={key(selected)}
-                    item={selected}
-                    token={token}
-                    connect={connect}
-                    onWatched={remember}
-                    onSaved={afterEdit}
-                    onRestore={() => {
-                      remember(undefined);
-                      clear();
-                      setHistory(false);
-                    }}
-                    availability={get(view)}
-                    services={services}
-                    country={country}
-                    save={save}
-                    close={close}
-                    refresh={() => refresh(view)}
-                  />
-                ) : (
-                  <p>This title was removed on another device.</p>
-                )}
-              </Modal>
+                            : "Title removed"
+                  }
+                  close={close}
+                >
+                  {renderAlert()}
+                  {view === "transfer" ? (
+                    <Transfer
+                      api={api}
+                      items={all}
+                      save={save}
+                      done={(watched) => {
+                        clear();
+                        setHistory(watched);
+                        close();
+                      }}
+                    />
+                  ) : view === "credits" ? (
+                    <Credits />
+                  ) : view === "add" ? (
+                    <Search
+                      api={api}
+                      items={all}
+                      open={show}
+                      save={save}
+                      close={() => {
+                        setHistory(false);
+                        clear();
+                        close();
+                      }}
+                    />
+                  ) : choosingServices ? (
+                    <Preferences
+                      api={api}
+                      services={services}
+                      country={country}
+                      save={save}
+                      close={() => {
+                        setFilters((f) => ({ ...f, provider: 0 }));
+                        if (view === "tonight") setFilter("Watch tonight");
+                        close();
+                      }}
+                    />
+                  ) : (
+                    <p>This title was removed on another device.</p>
+                  )}
+                </Modal>
+              )
             )}
           </>
         )}

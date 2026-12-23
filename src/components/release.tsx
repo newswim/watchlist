@@ -12,7 +12,14 @@ export function Release() {
       {open && (
         <Modal title="Changelog" busy={false} close={() => setOpen(false)}>
           <div className="changes">
-            <h3>v{version} · Decide what to watch</h3>
+            <h3>v{version} · Safer title edits</h3>
+            <p>
+              Click outside a title to close it. If you’ve made changes, choose whether to keep
+              editing or discard them. The close button stays in reach on long pages.
+            </p>
+            <p>Jump back to a failed action or to Mark watched without losing your edits.</p>
+            <p>Retry unavailable listings in small batches, with progress as results arrive.</p>
+            <h3>v1.2.0 · Decide what to watch</h3>
             <p>
               Filter by runtime, genre and streaming service. Try Pick for me or sort by rating,
               date added, length or year. My priorities restores your custom order.

@@ -27,6 +27,30 @@ async function account(page: Page, read: () => Snapshot) {
   await expect(button(page, "＋ Add title")).toBeEnabled();
 }
 
+test("only a click fully outside title details dismisses them and restores focus", async ({
+  page,
+}) => {
+  await account(page, () => ({
+    version: 1,
+    document: { items: [firstTitle], country: "", services: [] },
+  }));
+  const entry = page.locator(".entry");
+  const dialog = page.getByRole("dialog");
+  await entry.click();
+  await dialog.click({ position: { x: 12, y: 24 } });
+  await expect(dialog).toBeVisible();
+  await page.mouse.down();
+  await page.mouse.move(4, 4);
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(dialog).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  await button(page, "＋ Add title").click();
+  await page.mouse.click(4, 4);
+  await expect(dialog).toBeVisible();
+});
+
 test("a slow save locks the submitted note, then preserves it through failure and retry", async ({
   page,
 }) => {
@@ -64,6 +88,7 @@ test("a slow save locks the submitted note, then preserves it through failure an
     await expect(save).toBeDisabled();
     await expect(button(page, "Remove")).toBeDisabled();
     await expect(button(page, "Close")).toBeDisabled();
+    await page.mouse.click(4, 4);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeVisible();
   } finally {
@@ -157,6 +182,7 @@ test("unavailable listings never claim a definitive empty result", async ({ page
   );
   await button(page, "Retry").click();
   await expect(page.locator("article strong")).toHaveText("Arrival");
+  await expect(page.getByLabel("Sort by")).toBeFocused();
   await expect(page.getByText("No confirmed matches")).toHaveCount(0);
 });
 
@@ -333,3 +359,251 @@ test("a server conflict merges a note-only retry with the returned viewing date"
   await expect(page.locator(".history-row")).toContainText("Friday");
   expect(writes).toBe(2);
 });
+
+test("detail dismissal protects a draft until an explicit discard", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const entry = page.locator(".entry").first();
+  await entry.click();
+  const note = page.getByLabel("Private note");
+  const original = await note.inputValue();
+  await note.fill("A private draft");
+  await note.scrollIntoViewIfNeeded();
+  await expect(button(page, "Close")).toBeInViewport();
+  await page.mouse.click(3, 3);
+  const keep = button(page, "Keep editing");
+  await expect(keep).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("discard.png") });
+  await page.keyboard.press("Escape");
+  await expect(note).toHaveValue("A private draft");
+  await page.keyboard.press("Escape");
+  await keep.click();
+  await expect(note).toHaveValue("A private draft");
+  await button(page, "Close").click();
+  await button(page, "Discard").click();
+  await expect(entry).toBeFocused();
+  await entry.click();
+  await expect(note).toHaveValue(original);
+  await page.getByLabel("Recommended by").fill("Book club");
+  await page.mouse.click(3, 3);
+  await keep.click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue("Book club");
+  await button(page, "Save changes").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await entry.click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue("Book club");
+});
+
+test("a 200-title outage retries in bounded batches and restores the original order", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const items = Array.from({ length: 200 }, (_, index) => ({
+    ...firstTitle,
+    id: index + 1,
+    title: "Film " + (index + 1),
+    year: String(2000 + (index % 20)),
+  }));
+  let active = 0,
+    peak = 0;
+  const attempts = new Set<string>();
+  let requests = 0;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/title/**", (route) =>
+    route.fulfill({ json: { genres: ["Drama"], runtime: 90 } }),
+  );
+  await page.route("**/api/offers/**", async (route) => {
+    const url = new URL(route.request().url());
+    requests++;
+    if (!url.searchParams.has("refresh")) return route.fulfill({ status: 503 });
+    active++;
+    peak = Math.max(peak, active);
+    attempts.add(url.pathname);
+    try {
+      if (attempts.size > 12) await hold;
+      await route.fulfill({
+        json: {
+          checked: Date.now(),
+          offers: url.pathname.endsWith("-199-US") ? [{ mode: "free", name: "Cine", id: 22 }] : [],
+        },
+      });
+    } finally {
+      active--;
+    }
+  });
+  await account(page, () => ({ version: 1, document: { country: "US", services: [], items } }));
+  await button(page, "Watch tonight").click();
+  await expect(page.locator(".coverage")).toContainText("200 unverified", { timeout: 20000 });
+  const start = Date.now();
+  await button(page, "Retry").click();
+  try {
+    await expect(button(page, "Retrying listings…")).toBeDisabled();
+    await button(page, "Retrying listings…").press("Enter");
+    console.log("Retry feedback ms", Date.now() - start);
+    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "12");
+    await expect(button(page, "Pick for me")).toBeDisabled();
+    await expect(page.getByText("No matching titles")).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("retry.png") });
+    const search = page.getByLabel("Search saved");
+    await search.fill("Film 199");
+    await search.fill("Film 19");
+    await search.clear();
+    await page.getByLabel("Sort by").focus();
+    await page.getByLabel("Sort by").selectOption("Release year");
+    await expect(page.locator(".match-count")).toContainText("Checking matches");
+  } finally {
+    release();
+  }
+  await expect(page.locator(".match-count")).toContainText("Showing 1 of 200", { timeout: 20000 });
+  expect(attempts.size).toBe(200);
+  expect(requests).toBe(400);
+  await expect(page.getByLabel("Sort by")).toBeFocused();
+  expect(peak).toBeLessThanOrEqual(4);
+  await button(page, "Pick for me").click();
+  await expect(page.getByRole("dialog", { name: "Film 199", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, "Show full list to reorder ↗").click();
+  await expect(page.locator("article strong")).toHaveText(items.map((i) => i.title));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+
+test("a disconnected save keeps both drafts through cancellation and a retry", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  let state: Snapshot = {
+    version: 1,
+    document: { country: "", services: [], items: [firstTitle] },
+  };
+  await account(page, () => state);
+  let attempts = 0;
+  await page.route("**/api/list", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (++attempts === 1) return route.abort("internetdisconnected");
+    state = {
+      version: 2,
+      document: change(state.document, route.request().postDataJSON().command),
+    };
+    await route.fulfill({ json: state });
+  });
+  const entry = page.locator(".entry");
+  const note = "Friday. ".repeat(250);
+  await entry.click();
+  await page.getByLabel("Recommended by").fill("Film club");
+  await page.getByLabel("Private note").fill(note);
+  await button(page, "Save changes").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Could not save");
+  const jump = button(page, "Go to Save changes");
+  await expect(jump).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("disconnected.png") });
+  await expect(jump).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Save changes")).toBeFocused();
+  await expect(button(page, "Save changes")).toBeInViewport({ ratio: 1 });
+  expect(attempts).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath("returned.png") });
+  expect(state.version).toBe(1);
+  await page.keyboard.press("Escape");
+  await button(page, "Keep editing").press("Enter");
+  await button(page, "Save changes").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(state.document.items).toMatchObject([{ note, source: "Film club" }]);
+  await page.reload();
+  await entry.click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue("Film club");
+  await expect(page.getByLabel("Private note")).toHaveValue(note);
+});
+
+test("a touch outside details closes only clean edits at phone width", async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    viewport: { width: 375, height: 812 },
+    baseURL,
+    colorScheme: "dark",
+  });
+  try {
+    await page.goto("/");
+    const entry = page.locator(".entry").first();
+    await entry.tap();
+    await page.touchscreen.tap(4, 240);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await entry.tap();
+    await page.getByLabel("Watched on").fill("2024-01-02");
+    await page.touchscreen.tap(4, 240);
+    await button(page, "Keep editing").tap();
+    await expect(page.getByLabel("Watched on")).toHaveValue("2024-01-02");
+    const save = button(page, "Save note and source");
+    await expect(save).toHaveAccessibleDescription(/without the date/);
+    await save.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("date.png") });
+    await button(page, "Go to Mark watched").tap();
+    await expect(button(page, "Mark watched")).toBeFocused();
+    await expect(button(page, "Mark watched")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByLabel("Watched on")).toHaveValue("2024-01-02");
+    await page.screenshot({ path: testInfo.outputPath("mark.png") });
+    await button(page, "Mark watched").tap();
+    await button(page, "Watched (1)").tap();
+    await expect(page.locator(".history-row time")).toHaveAttribute("datetime", "2024-01-02");
+  } finally {
+    await page.close();
+  }
+});
+
+test("date navigation repairs an invalid date and never writes on its own", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await page.locator(".entry").first().click();
+  const date = page.getByLabel("Watched on");
+  await date.fill("2999-01-01");
+  await button(page, "Go to Watched on").press("Enter");
+  await expect(date).toBeFocused();
+  await expect(date).toBeInViewport({ ratio: 1 });
+  await date.fill("2024-02-29");
+  await button(page, "Go to Mark watched").press("Enter");
+  await expect(button(page, "Mark watched")).toBeFocused();
+  await expect(date).toHaveValue("2024-02-29");
+  expect(await page.evaluate(() => localStorage.getItem("watchlist-preview-v1"))).toBeNull();
+});
+
+for (const action of ["Mark watched", "Return to queue", "Confirm removal"]) {
+  test("failure shortcut only focuses " + action, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const history = action === "Return to queue";
+    const item = {
+      ...firstTitle,
+      overview: "Long description. ".repeat(90),
+      watchedOn: history ? "2024-01-01" : undefined,
+    };
+    await account(page, () => ({
+      version: 1,
+      document: { country: "", services: [], items: [item] },
+    }));
+    if (history) await button(page, "Watched (1)").click();
+    await page.locator(".entry").click();
+    let writes = 0;
+    await page.route("**/api/list", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      writes++;
+      return route.fulfill({ status: 503 });
+    });
+    if (action === "Confirm removal") await button(page, "Remove").click();
+    const target = button(page, action);
+    await target.click();
+    const shortcut = button(page, "Go to " + action);
+    await expect(shortcut).toBeInViewport();
+    await shortcut.click();
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport({ ratio: 1 });
+    expect(writes).toBe(1);
+  });
+}
