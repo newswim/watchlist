@@ -108,7 +108,7 @@ export function Detail({
 
   return (
     <>
-      <Modal title={item.title} busy={saving} close={dismiss} dismissOnBackdrop>
+      <Modal title={item.title} busy={saving} close={dismiss} titleDetail>
         {renderAlert(
           target && (
             <button className="jump" aria-controls={target.id} onClick={() => goTo(target.id)}>

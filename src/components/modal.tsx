@@ -12,13 +12,13 @@ export function Modal({
   close,
   title,
   busy,
-  dismissOnBackdrop = false,
+  titleDetail = false,
 }: {
   children: ReactNode;
   close: () => void;
   title: string;
   busy: boolean;
-  dismissOnBackdrop?: boolean;
+  titleDetail?: boolean;
 }) {
   const startedOutside = useRef(false);
   const ref = useRef<HTMLDialogElement>(null);
@@ -34,7 +34,7 @@ export function Modal({
         header.offsetHeight > Math.min(140, dialog.clientHeight * 0.28),
       );
     });
-    if (dismissOnBackdrop) {
+    if (titleDetail) {
       observer.observe(header);
       observer.observe(dialog);
     }
@@ -43,7 +43,7 @@ export function Modal({
       observer.disconnect();
       dialog.close();
     };
-  }, [dismissOnBackdrop]);
+  }, [titleDetail]);
   const progress = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (busy) progress.current?.focus();
@@ -53,11 +53,11 @@ export function Modal({
   }, [busy]);
   return (
     <dialog
-      className={dismissOnBackdrop ? "title-detail" : undefined}
+      className={titleDetail ? "title-detail" : undefined}
       aria-label={title}
       ref={ref}
       onPointerDown={(e) => {
-        startedOutside.current = dismissOnBackdrop && !busy && onBackdrop(e);
+        startedOutside.current = !busy && onBackdrop(e);
       }}
       onClick={(e) => {
         const dismiss = startedOutside.current && !busy && onBackdrop(e);
@@ -76,7 +76,7 @@ export function Modal({
           {busy ? "Saving…" : ""}
         </span>
         <button
-          data-initial-focus={dismissOnBackdrop ? "" : undefined}
+          data-initial-focus={titleDetail ? "" : undefined}
           aria-label="Close"
           disabled={busy}
           onClick={close}

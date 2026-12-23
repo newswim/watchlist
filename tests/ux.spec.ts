@@ -46,9 +46,52 @@ test("only a click fully outside title details dismisses them and restores focus
   await page.mouse.click(4, 4);
   await expect(dialog).toHaveCount(0);
   await expect(entry).toBeFocused();
-  await button(page, "＋ Add title").click();
-  await page.mouse.click(4, 4);
-  await expect(dialog).toBeVisible();
+});
+
+test("outside clicks dismiss library dialogs and return focus to the opener", async ({ page }) => {
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  for (const name of ["＋ Add title", "Import / export", "US · Services", "Credits", "Changelog"]) {
+    const opener = name.startsWith("Changelog")
+      ? page.getByRole("button", { name: /^Changelog/ })
+      : button(page, name);
+    await opener.click();
+    await expect(dialog).toBeVisible();
+    if (name === "＋ Add title") {
+      await page.getByLabel("Search catalog").fill("Dune");
+      await expect(page.locator(".result")).toHaveCount(2);
+    }
+    await dialog.click({ position: { x: 10, y: 10 } });
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+});
+
+test("an outside tap dismisses only the top confirmation", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({
+    baseURL,
+    hasTouch: true,
+    viewport: { width: 375, height: 812 },
+  });
+  try {
+    await page.goto("/");
+    await page.locator(".entry").first().tap();
+    await page.getByLabel("Private note").fill("Keep this draft");
+    await button(page, "Mark watched").tap();
+    await expect(button(page, "Move to Watched")).toBeVisible();
+    await page.touchscreen.tap(4, 240);
+    await expect(button(page, "Move to Watched")).toHaveCount(0);
+    await expect(page.getByLabel("Private note")).toHaveValue("Keep this draft");
+    await page.touchscreen.tap(4, 240);
+    await expect(button(page, "Discard")).toBeVisible();
+    await page.touchscreen.tap(4, 240);
+    await expect(button(page, "Discard")).toHaveCount(0);
+    await expect(page.getByLabel("Private note")).toHaveValue("Keep this draft");
+  } finally {
+    await page.close();
+  }
 });
 
 test("a slow save locks the submitted note, then preserves it through failure and retry", async ({
