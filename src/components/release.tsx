@@ -12,7 +12,13 @@ export function Release() {
       {open && (
         <Modal title="Changelog" busy={false} close={() => setOpen(false)}>
           <div className="changes">
-            <h3>v{version} · Your viewing history</h3>
+            <h3>v{version} · Safer watched dates</h3>
+            <ul>
+              <li>Catch incomplete dates and choose which date to keep when two edits conflict.</li>
+              <li>Keep your CSV selected when switching between Queue and Watched.</li>
+              <li>Reach Undo with the keyboard and see clearer spacing in search and tabs.</li>
+            </ul>
+            <h3>v1.1.0 · Your viewing history</h3>
             <ul>
               <li>
                 Mark a movie or series watched, save a date and find it again by title or note.

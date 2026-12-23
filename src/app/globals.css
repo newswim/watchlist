@@ -512,6 +512,9 @@ textarea {
   width: 100%;
   margin-top: 6px;
 }
+input[type="search"]::-webkit-search-cancel-button {
+  margin-inline-start: 8px;
+}
 .toolbar input[type="search"] {
   width: 240px;
   margin-top: 0;
@@ -682,6 +685,7 @@ nav div {
     padding-inline: 10px;
   }
   .toolbar input[type="search"] {
+    padding-inline: 10px;
     min-width: 0;
     width: 100%;
   }
@@ -823,6 +827,13 @@ dialog fieldset:disabled {
   border-radius: 0;
   color: var(--muted);
 }
+.library button:hover:not(:disabled) {
+  background: transparent;
+}
+.library button:not([aria-pressed="true"]):hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .library button[aria-pressed="true"] {
   color: var(--accent);
   border-bottom: 2px solid;
@@ -866,6 +877,25 @@ dialog fieldset:disabled {
   border-radius: 12px;
   padding: 12px;
   align-items: end;
+}
+.date-conflict {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 8px;
+}
+.date-conflict p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.date-conflict button {
+  background: var(--surface);
+}
+.date-conflict span {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  white-space: nowrap;
 }
 .watch-actions label {
   margin: 0;

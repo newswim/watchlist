@@ -1,7 +1,7 @@
 import { Scores } from "./scores";
 import { Metadata } from "./metadata";
 import type { Editor } from "@/hooks/use-watchlist";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { inQueue, key, labels, type Item, type Availability } from "@/lib/model";
 
 export function Detail({
@@ -27,12 +27,37 @@ export function Detail({
   services: number[];
   refresh: () => Promise<void>;
 }) {
-  const [note, setNote] = useState(item.note);
+  const [noteDraft, setNote] = useState<string>();
+  const note = noteDraft ?? item.note;
   const active = inQueue(item);
   const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
-  const [date, setDate] = useState(active ? today : item.watchedOn || "");
+  const field = useRef<HTMLInputElement>(null);
+  const [incomplete, setIncomplete] = useState(false);
+  // Untouched fields follow the latest snapshot, including a conflict response.
+  const savedDate = active ? today : (item.watchedOn ?? "");
+  const [draft, setDraft] = useState<{ original: string; value: string }>();
+  const date = draft?.value ?? savedDate;
+  const conflict = draft && draft.original !== savedDate && date !== savedDate;
+  const future = date > today;
+  const blocked = future || !!conflict;
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  async function saveWatched() {
+    const input = field.current!;
+    if (blocked) return;
+    if (!input.validity.valid) {
+      setIncomplete(true);
+      input.focus();
+      return;
+    }
+    const watchedOn = input.value || null;
+    if (await save({ action: "watch", key: key(item), date: watchedOn, note })) {
+      if (active) onWatched({ ...item, note, watchedOn });
+      close();
+    }
+  }
+
   return (
     <>
       <small>
@@ -43,23 +68,55 @@ export function Detail({
       <div className="watch-actions">
         <label>
           Watched on (optional)
-          <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
+          <input
+            ref={field}
+            type="date"
+            value={date}
+            max={today}
+            aria-invalid={incomplete || future}
+            aria-describedby={incomplete || future ? "date-error" : undefined}
+            onInput={(e) => setIncomplete(e.currentTarget.validity.badInput)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setDraft(
+                value === savedDate && !e.target.validity.badInput
+                  ? undefined
+                  : { original: draft?.original ?? savedDate, value },
+              );
+            }}
+          />
         </label>
         {active && (
-          <button
-            className="watch"
-            disabled={date > today}
-            onClick={async () => {
-              if (await save({ action: "watch", key: key(item), date: date || null, note })) {
-                onWatched({ ...item, note, watchedOn: date || null });
-                close();
-              }
-            }}
-          >
+          <button className="watch" disabled={blocked} onClick={saveWatched}>
             Mark watched
           </button>
         )}
-        {date > today && <small role="alert">Choose today or an earlier date.</small>}
+        {(incomplete || future) && (
+          <small role="alert" id="date-error">
+            {future
+              ? "Choose today or an earlier date."
+              : "Complete the date or clear it entirely."}
+          </small>
+        )}
+        {conflict && (
+          <div className="date-conflict">
+            <p role="alert">This date changed elsewhere. Choose which date to save.</p>
+            <button
+              onClick={() => {
+                setDraft(undefined);
+                setIncomplete(false);
+              }}
+            >
+              Use saved date <span>{savedDate || "Date unknown"}</span>
+            </button>
+            <button
+              disabled={incomplete || future}
+              onClick={() => setDraft({ original: savedDate, value: date })}
+            >
+              Keep my date <span>{date || "Date unknown"}</span>
+            </button>
+          </div>
+        )}
         {!active && (
           <button
             onClick={async () => {
@@ -132,17 +189,14 @@ export function Detail({
       <div className="actions">
         <button
           className="primary"
-          disabled={!active && date > today}
-          onClick={async () => {
-            if (
-              await save(
-                active
-                  ? { action: "edit", key: key(item), note }
-                  : { action: "watch", key: key(item), date: date || null, note },
-              )
-            )
-              close();
-          }}
+          disabled={!active && blocked}
+          onClick={
+            active
+              ? async () => {
+                  if (await save({ action: "edit", key: key(item), note })) close();
+                }
+              : saveWatched
+          }
         >
           {active ? "Save note" : "Save date & note"}
         </button>

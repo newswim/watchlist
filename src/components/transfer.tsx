@@ -30,6 +30,7 @@ export function Transfer({
   const [matches, setMatches] = useState<Match[]>([]);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
   const request = useRef(0);
   useEffect(
     () => () => {
@@ -41,7 +42,7 @@ export function Transfer({
   const films = rows.flatMap((r) => (r.film ? [r.film] : []));
   const skipped = items.filter((i) => i.type === "tv").length;
 
-  async function read(file: File) {
+  async function read(file: File, toHistory: boolean) {
     const id = ++request.current;
     setMatches([]);
     setError("");
@@ -55,7 +56,7 @@ export function Transfer({
         records.map((row) =>
           limit(async () => {
             if (request.current !== id) return { label: "Cancelled" };
-            const match = await resolveFilm(row, watched, api);
+            const match = await resolveFilm(row, toHistory, api);
             if (request.current === id) {
               count += 1;
               setProgress("Checked " + count + " of " + records.length);
@@ -87,9 +88,11 @@ export function Transfer({
             disabled={!!progress}
             aria-pressed={watched === !!i}
             onClick={() => {
-              setWatched(!!i);
-              setMatches([]);
-              setError("");
+              const toHistory = name === "Watched";
+              if (watched === toHistory) return;
+              setWatched(toHistory);
+              const file = picker.current?.files?.[0];
+              if (file) void read(file, toHistory);
             }}
           >
             {name}
@@ -102,14 +105,17 @@ export function Transfer({
       <label>
         Choose CSV
         <input
-          key={String(watched)}
+          ref={picker}
           type="file"
           accept=".csv,text/csv"
           disabled={!!progress}
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void read(file);
-            e.target.value = "";
+            if (file) void read(file, watched);
+            else {
+              setMatches([]);
+              setError("");
+            }
           }}
         />
       </label>

@@ -45,7 +45,7 @@ export function RankedList({
                 return (
                   <article key={id}>
                     <span className="rank">{String(position + 1).padStart(2, "0")}</span>
-                    <button className="entry" onClick={() => show(id)}>
+                    <button id={"entry-" + id} className="entry" onClick={() => show(id)}>
                       {!compact && <Poster t={item} />}
                       <span>
                         <em>

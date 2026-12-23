@@ -3,7 +3,7 @@ import { Release } from "./release";
 import { Transfer } from "./transfer";
 import { MetadataContext } from "./metadata";
 import type { API } from "@/lib/api";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { inQueue, type Item, tiers, key, matches, eligible } from "@/lib/model";
 import { useWatchlist } from "@/hooks/use-watchlist";
 import { useOffers } from "@/hooks/use-offers";
@@ -39,6 +39,15 @@ export function Shelf({ api }: { api: API }) {
     watched.find(
       (i) => key(i) === key(recent) && i.watchedOn === recent.watchedOn && i.note === recent.note,
     );
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const restored = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (recent) undoButton.current?.focus();
+    else if (restored.current) {
+      document.getElementById(restored.current)?.focus();
+      restored.current = null;
+    }
+  }, [recent]);
   const selected = all.find((i) => key(i) === view);
   const tonight = filter === "Watch tonight";
   const filtered = tonight || !!query || kind !== "All titles";
@@ -131,9 +140,11 @@ export function Shelf({ api }: { api: API }) {
               <div className="notice" role="status">
                 <span>{undo.title} marked watched.</span>
                 <button
+                  ref={undoButton}
                   disabled={busy}
                   onClick={async () => {
                     if (await save({ action: "restore", key: key(undo), note: undo.note })) {
+                      restored.current = "entry-" + key(undo);
                       remember(undefined);
                       setHistory(false);
                       clear();

@@ -263,3 +263,72 @@ test("dropdowns balance label and chevron insets, including compact rows", async
   await expect(page.getByLabel("Country")).toHaveCSS("appearance", "auto");
   await expect(page.locator("dialog .select svg")).toBeHidden();
 });
+
+test("compact searches can be cleared and tab hover keeps the narrow layout", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 790 });
+  await p.goto("/");
+  await button(p, "Compact view").click();
+  const search = p.getByLabel("Search saved");
+  await search.fill("Sam recommended this for a quiet Sunday.");
+  const box = await search.boundingBox();
+  if (!box) throw new Error("Missing search field");
+  await p.mouse.click(box.x + box.width - 22, box.y + box.height / 2);
+  await expect(search).toHaveValue("");
+  for (const name of ["Watched (0)", "Watched"]) {
+    if (name === "Watched") await button(p, "Import / export").click();
+    const tab = button(p, name);
+    await tab.hover();
+    await expect(tab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(tab).toHaveCSS("text-decoration-line", "underline");
+    expect(
+      await tab.evaluate((e) =>
+        Array.from(e.parentElement!.children).every(
+          (sibling) =>
+            Math.abs(sibling.getBoundingClientRect().y - e.getBoundingClientRect().y) < 2,
+        ),
+      ),
+    ).toBe(true);
+  }
+});
+
+test("a server conflict merges a note-only retry with the returned viewing date", async ({
+  page,
+}) => {
+  let state: Snapshot = {
+    version: 1,
+    document: { items: [{ ...firstTitle, watchedOn: "2024-01-02" }], country: "", services: [] },
+  };
+  await account(page, () => state);
+  await button(page, "Watched (1)").click();
+  await page.locator(".history-row").click();
+  await page.getByLabel("Private note").fill("Friday");
+  let writes = 0;
+  await page.route("**/api/list", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const { version, command } = route.request().postDataJSON();
+    writes++;
+    if (writes === 1) {
+      state = {
+        version: 2,
+        document: { ...state.document, items: [{ ...firstTitle, watchedOn: "2024-03-01" }] },
+      };
+      return route.fulfill({ status: 409, json: state });
+    }
+    expect(version).toBe(2);
+    expect(command).toMatchObject({ action: "watch", date: "2024-03-01", note: "Friday" });
+    state = { version: 3, document: change(state.document, command) };
+    return route.fulfill({ json: state });
+  });
+  const save = button(page, "Save date & note");
+  await save.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("changed elsewhere");
+  await expect(page.getByLabel("Watched on")).toHaveValue("2024-03-01");
+  await expect(page.getByLabel("Private note")).toHaveValue("Friday");
+  await save.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("time")).toHaveAttribute("datetime", "2024-03-01");
+  await expect(page.locator(".history-row")).toContainText("Friday");
+  expect(writes).toBe(2);
+});

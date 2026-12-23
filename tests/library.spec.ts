@@ -124,14 +124,178 @@ test("personal scores are opt-in, recover from failure and disappear on reload",
 test("release notes are available from both footers", async ({ page: p }) => {
   for (const url of ["/", "http://127.0.0.1:4330/"]) {
     await p.goto(url);
-    await p
-      .locator("footer")
-      .getByRole("button", { name: /Changelog v1.1.0/ })
-      .click();
+    await p.locator("footer").getByRole("button", { name: "Changelog v1.1.1" }).click();
+    await expect(p.getByText("v1.1.1 · Safer watched dates")).toBeVisible();
     await expect(p.getByRole("dialog", { name: "Changelog" })).toContainText(
       "Your viewing history",
     );
     await p.keyboard.press("Escape");
     await expect(p.getByRole("dialog")).toHaveCount(0);
   }
+});
+
+const dateInput = (p: Page) => p.getByLabel("Watched on");
+
+const saveHistory = (p: Page) => button(p, "Save date & note");
+
+async function openHistory(p: Page) {
+  await button(p, "Watched (1)").click();
+  await p.locator(".history-row").click();
+}
+
+async function startHistory(p: Page) {
+  await p.goto("/");
+  await p.locator("article strong").first().click();
+  await dateInput(p).fill("2024-01-02");
+  await button(p, "Mark watched").click();
+  await openHistory(p);
+}
+
+test("a partial native date never becomes a blank history entry or export", async ({ page: p }) => {
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.goto("/");
+  await p.locator("article strong").first().click();
+  const field = dateInput(p);
+  const note = p.getByLabel("Private note");
+
+  async function removeSegment(index: number, action: string) {
+    await field.focus();
+    for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowLeft");
+    for (let i = 0; i < index; i++) await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Backspace");
+    expect(await field.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
+    await button(p, action).click();
+    await expect(field).toBeFocused();
+    await expect(p.getByText("Complete the date or clear it entirely.")).toBeVisible();
+    await expect(note).toHaveValue("Friday");
+  }
+
+  await note.fill("Friday");
+  await field.fill("2024-01-02");
+  await removeSegment(1, "Mark watched");
+  await field.fill("2024-01-02");
+  await button(p, "Mark watched").click();
+  await expect(button(p, "Undo")).toBeFocused();
+  for (const index of [0, 1, 2]) {
+    await p.reload();
+    await openHistory(p);
+    await expect(field).toHaveValue("2024-01-02");
+    await removeSegment(index, "Save date & note");
+  }
+  await field.fill("2024-02-29");
+  await saveHistory(p).click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await p.reload();
+  await button(p, "Watched (1)").click();
+  await expect(p.locator("time")).toHaveAttribute("datetime", "2024-02-29");
+  await button(p, "Import / export").click();
+  const download = p.waitForEvent("download");
+  await button(p, "↓ watched.csv").click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  expect(csv).toContain("976893,Perfect Days,2023,2024-02-29");
+  expect(csv).not.toContain("Friday");
+  await button(p, "Close").click();
+  await p.locator(".history-row").click();
+  await field.fill("");
+  await saveHistory(p).click();
+  await expect(p.getByText("Date unknown")).toBeVisible();
+});
+
+test("a note-only retry keeps the other tab's updated watched date", async ({
+  page: p,
+  context,
+}) => {
+  await startHistory(p);
+  await p.getByLabel("Private note").fill("Saturday");
+  const q = await context.newPage();
+  await q.goto("/");
+  await openHistory(q);
+  await dateInput(q).fill("2024-03-01");
+  await saveHistory(q).click();
+  await expect(dateInput(p)).toHaveValue("2024-03-01");
+  await saveHistory(p).click();
+  await expect(p.getByText(/List changed elsewhere/)).toBeVisible();
+  await saveHistory(p).click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await p.reload();
+  await openHistory(p);
+  await expect(dateInput(p)).toHaveValue("2024-03-01");
+  await expect(p.getByLabel("Private note")).toHaveValue("Saturday");
+});
+
+for (const keepMine of [true, false]) {
+  test(
+    "concurrent watched edits require a choice · " + (keepMine ? "draft" : "saved"),
+    async ({ page: p, context }) => {
+      await startHistory(p);
+      const q = await context.newPage();
+      await q.goto("/");
+      await openHistory(q);
+      const [first, other] = keepMine ? [p, q] : [q, p];
+      await first.setViewportSize({ width: 320, height: 790 });
+      await dateInput(first).fill("2024-02-01");
+      await dateInput(other).fill("2024-03-01");
+      await other.getByLabel("Private note").fill("New note");
+      await saveHistory(other).click();
+      const mine = button(first, "Keep my date 2024-02-01");
+      const saved = button(first, "Use saved date 2024-03-01");
+      await expect(mine).toBeVisible();
+      await expect(saved).toBeVisible();
+      await expect(saveHistory(first)).toBeDisabled();
+      for (const choice of [mine, saved]) {
+        const date = choice.locator("span");
+        await expect(date).toHaveCSS("white-space", "nowrap");
+        expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+      await (keepMine ? mine : saved).click();
+      await saveHistory(first).click();
+      await expect(first.getByText(/List changed elsewhere/)).toBeVisible();
+      await saveHistory(first).click();
+      await expect(first.getByRole("dialog")).toHaveCount(0);
+      await first.reload();
+      await openHistory(first);
+      await expect(dateInput(first)).toHaveValue(keepMine ? "2024-02-01" : "2024-03-01");
+      await expect(first.getByLabel("Private note")).toHaveValue("New note");
+    },
+  );
+}
+
+test("keyboard focus follows Undo and the restored queue row", async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 790 });
+  await p.goto("/");
+  for (const index of [0, 2, 5]) {
+    const entry = p.locator("article .entry").nth(index);
+    const id = await entry.getAttribute("id");
+    await entry.press("Enter");
+    await button(p, "Mark watched").press("Enter");
+    await expect(button(p, "Undo")).toBeFocused();
+    await p.keyboard.press("Enter");
+    await expect(p.locator("#" + id)).toBeFocused();
+  }
+});
+
+test("CSV destination changes retain the selected file and recalculate dates", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 790 });
+  await p.goto("/");
+  await button(p, "Import / export").click();
+  const picker = p.getByLabel("Choose CSV");
+  await picker.setInputFiles({
+    name: "watched.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("tmdbID,Name,Year,WatchedDate\n329865,Arrival,2016,2024-03-01"),
+  });
+  await expect(button(p, "Import 1 to queue")).toBeEnabled();
+  await expect(p.locator(".matches")).not.toContainText("2024-03-01");
+  for (const dest of ["Watched", "Watched", "Queue", "Watched"]) {
+    await p.getByRole("dialog").getByRole("button", { name: dest, exact: true }).click();
+    await expect(button(p, "Import 1 to " + dest.toLowerCase())).toBeEnabled();
+    await expect(picker).toHaveValue(/watched\.csv$/);
+    expect((await p.locator(".matches").innerText()).includes("2024-03-01")).toBe(
+      dest === "Watched",
+    );
+  }
+  await button(p, "Import 1 to watched").click();
+  await expect(p.locator("time")).toHaveAttribute("datetime", "2024-03-01");
 });
