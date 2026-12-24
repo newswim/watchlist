@@ -31,7 +31,10 @@ export class Watchlists extends Ctx.Service<
     const save = Ef.fn("Watchlists.save")(function* ({ version, command }: Mutation) {
       const current = yield* read;
       if (version !== current.version) return yield* new Conflict({ current });
-      const row = { document: change(current.document, command), version: version + 1 };
+      const document = change(current.document, command);
+      if (command.action === "place" && document === current.document)
+        return yield* new Conflict({ current });
+      const row = { document, version: version + 1 };
       const write = version
         ? table().update(row).eq("owner", owner).eq("version", version)
         : table().insert({ ...row, owner });

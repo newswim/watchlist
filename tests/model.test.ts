@@ -44,3 +44,31 @@ test("all modes, exact ID, expiry, no subscriptions and no listings", () => {
   assert.equal(eligible(normalize({ buy: p, rent: p }), [7]), undefined);
   assert.equal(eligible(normalize(), []), undefined);
 });
+test("placement resolves anchors after removal and preserves unrelated history", () => {
+  const items = films.map((film, i) => ({
+    ...film,
+    tier: "High" as const,
+    note: "keep",
+    source: "friend",
+    addedAt: i,
+  }));
+  const watched = { ...items[0], id: 42, watchedOn: null };
+  const doc = { ...empty.document, items: [...items, watched] };
+  const place = { action: "place", key: "tv-1", tier: "High", before: "movie-2" } as const;
+  const result = change(doc, place);
+  assert.deepEqual(result.items, [items[0], items[2], items[1], watched]);
+  const end = change(result, { ...place, key: "movie-1", before: null });
+  assert.deepEqual(end.items, [items[2], items[1], watched, items[0]]);
+  const low = change(end, { ...place, tier: "Low", before: null });
+  assert.deepEqual(low.items.at(-1), { ...items[2], tier: "Low" });
+  for (const invalid of [
+    { before: "tv-1" },
+    { before: "movie-42" },
+    { before: "unknown" },
+    { key: "movie-42" },
+    { tier: "Low" as const },
+    { before: null },
+  ]) {
+    assert.equal(change(doc, { ...place, ...invalid }), doc);
+  }
+});

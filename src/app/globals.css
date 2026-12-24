@@ -1203,11 +1203,9 @@ footer button {
 }
 
 @container page (max-width: 420px) {
-  .compact article .audience,
   .history-row .audience {
     display: block;
   }
-  .compact article .audience > span,
   .history-row .audience > span {
     display: none;
   }
@@ -1279,11 +1277,9 @@ footer button {
   margin-top: 6px;
 }
 @container page (max-width:420px) {
-  .compact article .duration,
   .history-row .duration {
     display: block;
   }
-  .compact article .duration > span,
   .history-row .duration > span {
     display: none;
   }
@@ -1471,5 +1467,150 @@ dialog [role="status"],
   .scores .sources {
     font-size: 14px;
     gap: 6px 10px;
+  }
+}
+
+.rank:has(.grip) {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  text-align: center;
+  gap: 2px;
+}
+.grip {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  justify-self: center;
+  border-radius: 10px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.grip:hover,
+.moving .grip {
+  background: var(--hover);
+  color: var(--accent);
+}
+main.placing,
+main.placing * {
+  cursor: grabbing;
+  user-select: none;
+}
+.moving {
+  background: var(--selected);
+}
+[data-drop] {
+  position: relative;
+}
+[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--accent);
+  outline: 1px solid var(--surface);
+  pointer-events: none;
+  z-index: 1;
+}
+[data-drop="before"]::after {
+  top: -2px;
+}
+[data-drop="after"]::after {
+  bottom: -2px;
+}
+main:not(.placing) .empty-tier {
+  display: none;
+}
+.drop-empty {
+  padding: 18px;
+  color: var(--muted);
+  text-align: center;
+}
+.drop-empty[data-drop] {
+  background: var(--selected);
+  color: var(--selected-ink);
+}
+.order-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.drag-badge,
+.order-saving {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  max-width: min(75vw, 340px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 9px 15px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px var(--shade);
+  font-weight: 600;
+}
+.order-saving,
+.drag-badge {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@container page (max-width:728px) {
+  .rank:has(.grip) {
+    width: 44px;
+    position: absolute;
+    left: -6px;
+    top: 14px;
+    font-size: 0;
+  }
+  article:has(.grip) .entry {
+    padding-left: 40px;
+  }
+  .compact .rank:has(.grip) {
+    top: 7px;
+  }
+  .compact article:has(.grip) .offer {
+    margin-left: 40px;
+  }
+}
+
+@container page (max-width: 440px) {
+  .compact article .entry {
+    grid-column: 1 / -1;
+  }
+  .compact article .audience,
+  .compact article .duration {
+    white-space: nowrap;
+  }
+  .compact article .controls {
+    grid-row: 2;
+    display: flex;
+  }
+  .compact article:has(.grip) .offer {
+    margin-left: 0;
+  }
+  .compact .offer small {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+main:has(.order-saving) .grip {
+  cursor: wait;
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  [data-drop]::after {
+    outline: 2px solid Highlight;
+  }
+  .moving {
+    outline: 1px dashed CanvasText;
   }
 }

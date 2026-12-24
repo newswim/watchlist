@@ -129,7 +129,7 @@ test("personal scores are opt-in, recover from failure and disappear on reload",
 test("release notes are available from both footers", async ({ page: p }) => {
   for (const url of ["/", "http://127.0.0.1:4330/"]) {
     await p.goto(url);
-    await p.locator("footer").getByRole("button", { name: "Changelog v1.2.2" }).click();
+    await p.locator("footer").getByRole("button", { name: "Changelog v1.3.0" }).click();
     await expect(p.getByText("v1.2.2 · Clearer title details")).toBeVisible();
     await expect(p.getByText("v1.1.1 · Safer watched dates")).toBeVisible();
     await expect(p.getByRole("dialog", { name: "Changelog" })).toContainText(

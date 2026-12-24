@@ -45,3 +45,9 @@ Users SHALL be able to achieve the same placement with keyboard and single-point
 
 - **WHEN** a move conflicts with a newer queue or the save fails
 - **THEN** the app shows the newest confirmed order available, explains the failure and offers a retry without overwriting intervening changes
+
+#### Scenario: Optimistic order
+
+- **WHEN** a drag, arrow or priority change is awaiting confirmation
+- **THEN** show the new order immediately, indicate saving and prevent a second move
+- **AND** return to the latest confirmed snapshot on rejection and warn before leaving where supported

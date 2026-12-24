@@ -345,6 +345,8 @@ export function Shelf({ api }: { api: API }) {
                   </p>
                 )}
                 <RankedList
+                  version={state.version}
+                  blocked={!!view}
                   visible={visible}
                   query={query}
                   get={get}

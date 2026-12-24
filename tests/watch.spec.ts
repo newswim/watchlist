@@ -56,6 +56,7 @@ for (const mobile of [true, false]) {
       if (mobile) await up.tap();
       else await up.press("Enter");
       await expect(names(p).nth(2)).toHaveText("Aftersun");
+      await expect(p.locator(".order-status")).toContainText("position 3");
       await p.reload();
       await expect(names(p).nth(2)).toHaveText("Aftersun");
       await button(p, "Watch tonight").click();
@@ -147,6 +148,20 @@ test("connected sessions, conflicting notes, outage, filters and sign-out", asyn
   await login(computer);
   await expect(names(computer)).toHaveText(["Arrival", "Dark"]);
   await expect(computer.getByText("movie night")).toHaveCount(2);
+  await computer
+    .locator(".grip")
+    .last()
+    .dragTo(computer.locator("article").first(), { targetPosition: { x: 40, y: 10 } });
+  await expect(names(computer)).toHaveText(["Dark", "Arrival"]);
+  await expect(computer.locator(".order-status")).toContainText("position 1");
+  await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(names(phone)).toHaveText(["Dark", "Arrival"]);
+  await expect(phone.getByLabel("Priority for Dark")).toHaveValue("High");
+  await phone.getByLabel("Priority for Dark").selectOption("Medium");
+  await expect(phone.locator(".order-status")).toContainText("Medium priority");
+  await expect(names(phone)).toHaveText(["Arrival", "Dark"]);
+  await computer.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(names(computer)).toHaveText(["Arrival", "Dark"]);
   await expect(computer.locator("article .metadata").first()).toContainText("PG-13 · TMDB 7.8/10");
   await button(computer, "Watch tonight").click();
   await expect(names(computer)).toHaveText(["Arrival"]);

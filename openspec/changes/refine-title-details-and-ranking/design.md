@@ -37,3 +37,11 @@ Improve reading, preserve the queue behind details and make long moves efficient
 ## Risks / Trade-offs
 
 Wider lines can impede reading. Measure comprehension separately from appearance. An icon-only treatment may lose recognition and present licensing issues. A drag handle can compete with phone scrolling. Keep the row body scrollable and hold the drag release if real touch testing fails. Both phases can ship independently and retain the prior controls as fallback.
+
+### V1.3 implementation decision
+
+The queue uses a dedicated Pointer Events handle. This gives mouse, pen and touch the same six-pixel threshold and lets the rest of each row retain native scrolling. We considered [Pragmatic drag and drop and its optional packages](https://atlassian.design/components/pragmatic-drag-and-drop/optional-packages) for hit testing and scrolling. For this single vertical list the browser implementation gives us explicit cancellation, pointer capture and edge speed without an added dependency. This was a design comparison, not a device benchmark of both approaches.
+
+The summed gzip size of generated JS and CSS chunks grew from 323,630 to 326,360 bytes on the local build, including release notes and styles. This estimates build output, not per-page transfer. Hover changes only the temporary marker and label. A completed drop sends one versioned placement. A changed queue version cancels an active gesture. The server rejects stale positions without writing.
+
+While the one versioned save is pending, apply the same placement, arrow or tier command locally and label the order as saving. Keep the last confirmed snapshot separate. Display newer confirmed versions immediately and clear the provisional order on settlement. Ask the browser to warn on page exit until the save settles.

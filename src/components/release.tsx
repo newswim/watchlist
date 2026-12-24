@@ -12,7 +12,17 @@ export function Release() {
       {open && (
         <Modal title="Changelog" busy={false} close={() => setOpen(false)}>
           <div className="changes">
-            <h3>v{version} · Clearer title details</h3>
+            <h3>v{version} · Drag to reorder</h3>
+            <p>
+              In the full My priorities view, drag the dotted handle to move a title within or
+              between priority groups. The new order appears immediately while it saves. You can
+              still use the priority menu and arrows.
+            </p>
+            <p>
+              Click or tap outside a dialog to close it. Unsaved title edits still ask for
+              confirmation.
+            </p>
+            <h3>v1.2.2 · Clearer title details</h3>
             <p>
               Read the synopsis and compare viewing options in a wider panel. Scroll through details
               without moving the queue behind them.

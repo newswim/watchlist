@@ -123,7 +123,9 @@ export function previewSave(version: number, c: Command) {
   return navigator.locks.request(previewKey, () => {
     const state = read();
     if (state.version !== version) return { conflict: true, state };
-    const next = { version: version + 1, document: change(state.document, c) };
+    const document = change(state.document, c);
+    if (c.action === "place" && document === state.document) return { conflict: true, state };
+    const next = { version: version + 1, document };
     localStorage.setItem(previewKey, JSON.stringify(next));
     return { conflict: false, state: next };
   });

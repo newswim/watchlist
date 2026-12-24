@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { Command, Snapshot } from "@/lib/model";
+import { change, type Command, type Snapshot } from "@/lib/model";
 import type { API } from "@/lib/api";
 
 export type Save = (cmd: Command) => Promise<boolean>;
@@ -10,6 +10,14 @@ export function useWatchlist(api: API) {
   const [state, put] = useState<Snapshot>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
+  // Keep the confirmed snapshot intact for rollback and newer cross-device updates.
+  const [order, previewOrder] = useState<Snapshot>();
+  useEffect(() => {
+    if (!order) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [order]);
   const [view, setView] = useState("");
   const writing = useRef(false);
   const editVersion = useRef(0);
@@ -51,6 +59,9 @@ export function useWatchlist(api: API) {
     wait(true);
     warn("");
     try {
+      if (command.action === "place" || command.action === "move" || command.action === "tier") {
+        previewOrder({ version: state.version, document: change(state.document, command) });
+      }
       const r = await api.save(state.version, command);
       receive(r.state);
       editVersion.current = r.state.version;
@@ -60,6 +71,7 @@ export function useWatchlist(api: API) {
       warn("Could not save. Check your connection and try the action again.");
       return false;
     } finally {
+      previewOrder(undefined);
       writing.current = false;
       wait(false);
     }
@@ -70,5 +82,15 @@ export function useWatchlist(api: API) {
       warn("");
     }
   };
-  return { state, error, busy, view, show, save, close, load, warn };
+  return {
+    state: order && order.version === state?.version ? order : state,
+    error,
+    busy,
+    view,
+    show,
+    save,
+    close,
+    load,
+    warn,
+  };
 }

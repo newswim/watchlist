@@ -49,6 +49,7 @@ export const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restore"), key: text, note: text, source }),
   z.object({ action: z.literal("import"), films: z.array(importedFilm).min(1).max(1000) }),
   z.object({ action: z.literal("edit"), key: text, note: text, source }),
+  z.object({ action: z.literal("place"), key: text, tier, before: text.nullable() }),
   z.object({ action: z.literal("tier"), key: text, tier }),
   z.object({
     action: z.literal("move"),
@@ -131,6 +132,21 @@ export function change(doc: List, c: Command, now = Date.now()): List {
           i === target ? { ...i, source: c.source ?? i.source, note: c.note } : i,
         ),
       };
+    case "place": {
+      if (!inQueue(target)) return doc;
+      const index =
+        c.before === null
+          ? rest.length
+          : rest.findIndex((i) => inQueue(i) && i.tier === c.tier && key(i) === c.before);
+      if (index < 0) return doc;
+      if (target.tier === c.tier) {
+        const next = items
+          .slice(items.indexOf(target) + 1)
+          .find((i) => inQueue(i) && i.tier === c.tier);
+        if (next ? key(next) === c.before : c.before === null) return doc;
+      }
+      return { ...doc, items: rest.toSpliced(index, 0, { ...target, tier: c.tier }) };
+    }
     case "tier":
       return { ...doc, items: [...rest, { ...target, tier: c.tier }] };
     case "move": {

@@ -12,6 +12,7 @@ test("My priorities restores a custom order after every global sort and reload",
   await expect(sort).toHaveValue("My priorities");
   await button(p, "Move Severance up").click();
   await expect(rows(p).first()).toHaveText("Severance");
+  await expect(p.locator(".order-status")).toContainText("position 1");
   const custom = await rows(p).allTextContents();
   const snapshot = () => p.evaluate(() => localStorage.getItem("watchlist-preview-v1"));
   const original = await snapshot();

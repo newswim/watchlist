@@ -2,9 +2,9 @@
 
 A private, ranked queue of movies and series. Filter by your streaming subscriptions and regional viewing options, keep recommendation notes, and switch between comfortable and compact layouts. See the [roadmap](ROADMAP.md).
 
-## Using Watchlist 1.2
+## Using Watchlist 1.3
 
-- **My priorities** is the default queue view. Move titles within each tier using the arrows. Other sorts compare across all tiers without changing your saved order. Ratings use the TMDB average, runtime is shortest first, and release year and date added are newest first. Ties follow your priorities. Missing values appear last. Older entries have no recorded addition date. Imports use their import time.
+- **My priorities** is the default queue view. In the full queue, drag the dotted handle to a new position or tier. Release at the line to save, or press Escape to cancel. You can also choose a priority and use the arrows to adjust the position. Other sorts compare across all tiers without changing your saved order. Ratings use the TMDB average, runtime is shortest first, and release year and date added are newest first. Ties follow your priorities. Missing values appear last. Older entries have no recorded addition date. Imports use their import time.
 - **Filters** combines maximum length, genre and streaming service with search, title type and Watch tonight. A series uses the first positive TMDB episode length or the latest episode’s runtime when available. Unknown runtimes and genres cannot match those filters. The service filter includes subscription, free and ad-supported listings. Watch tonight restricts subscriptions to your chosen services.
 - **Pick for me** opens a random matching title without changing the list. Each High priority title gets three chances, Medium gets two and Low gets one.
 - **Recommended by** saves an optional private source that you can search in the queue or history. CSV exports omit sources and notes.

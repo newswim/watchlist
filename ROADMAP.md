@@ -57,11 +57,19 @@ The [local UX retest](docs/quality/2026-12-23-v1.2.2.md) scored 86.5/100. Title 
 
 See the [measurements and design](openspec/changes/refine-title-details-and-ranking/design.md) and [detail scenarios](openspec/changes/refine-title-details-and-ranking/specs/title-details/spec.md).
 
-## V1.3 · Personalize the library
+## V1.3 · Drag to reorder
 
-First, add drag-and-drop in the full **My priorities** queue. Drop at an exact position within or between High, Medium and Low, including empty tiers. Keep keyboard and tap controls. Evaluate Pragmatic drag and drop on phones and long lists. See [placement scenarios](openspec/changes/refine-title-details-and-ranking/specs/queue-placement/spec.md) and the [phased checklist](openspec/changes/refine-title-details-and-ranking/tasks.md).
+Drag titles by their handles in the full **My priorities** queue. Drop at an exact position within or between High, Medium and Low, including empty tiers. Keep keyboard and tap controls. See [placement scenarios](openspec/changes/refine-title-details-and-ranking/specs/queue-placement/spec.md) and the [phased checklist](openspec/changes/refine-title-details-and-ranking/tasks.md).
 
-Consider personal ratings, post-watch notes, repeat viewings, in-progress series, custom lists and tags.
+Moves appear immediately while saving. A rejected move returns to the latest confirmed order. The [initial review](docs/quality/2026-12-23-v1.3.md) scored 84/100. The [retest](docs/quality/2026-12-23-v1.3-retest.md) cleared both mobile findings at **87/100**. Physical phone scrolling and screen-reader checks remain open.
+
+## V1.3.1 · Personal ratings and viewing history
+
+Add personal ratings and post-watch notes, then support repeat viewings with separate dates. Keep personal ratings distinct from audience scores.
+
+### Later library ideas
+
+Consider in-progress series, custom lists and tags.
 
 ## V1.4 · Make titles easier to catch
 
