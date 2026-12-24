@@ -17,6 +17,7 @@ import { Poster } from "./title";
 import { Select } from "./select";
 
 type Props = {
+  moving?: string;
   version: number;
   blocked: boolean;
   visible: Item[];
@@ -34,6 +35,7 @@ type Props = {
 };
 
 export function RankedList({
+  moving,
   version,
   blocked,
   visible,
@@ -53,7 +55,7 @@ export function RankedList({
   const manual = custom && !filtered;
   const [result, setResult] = useState<{
     id: string;
-    focus: string;
+    focus?: string;
     state: "saving" | "saved" | "failed";
   }>();
   const pending = result?.state === "saving";
@@ -69,13 +71,10 @@ export function RankedList({
         (manual ? ", position " + (peers.indexOf(moved) + 1) + " of " + peers.length : "")
       : "";
 
-  async function reorder(command: Extract<Command, { action: "tier" | "move" | "place" }>) {
-    const focus =
-      command.action === "move"
-        ? command.by === 1
-          ? "button:last-child"
-          : "button:first-of-type"
-        : "select";
+  async function reorder(
+    command: Extract<Command, { action: "tier" | "move" | "place" }>,
+    focus?: string,
+  ) {
     const target = { id: command.key, focus };
     setResult({ ...target, state: "saving" });
     const saved = await save(command);
@@ -84,19 +83,19 @@ export function RankedList({
 
   const start = usePlacement(manual && !busy && !blocked, version, visible, reorder);
   useLayoutEffect(() => {
-    if (!result || result.state === "saving" || document.querySelector("dialog[open]")) return;
+    if (!result || document.querySelector("dialog[open]")) return;
     if (result.state === "failed") {
       document.querySelector<HTMLElement>("main > [role=alert] button")?.focus();
       return;
     }
-    const controls = document
-      .getElementById("entry-" + result.id)
+    // Pointer moves need no focus transfer. A delayed save must also respect newer focus.
+    if (!result.focus || document.activeElement !== document.body) return;
+    const entry = document.getElementById("entry-" + result.id);
+    const control = entry
       ?.closest("article")
-      ?.querySelector(".controls");
-    const target =
-      controls?.querySelector<HTMLElement>(result.focus + ":enabled") ??
-      controls?.querySelector("select");
-    target?.focus();
+      ?.querySelector<HTMLElement>(".controls " + result.focus + ":enabled");
+    if (control) control.focus();
+    else if (result.state === "saved" || result.focus !== "select") entry?.focus();
   }, [result]);
   const groups = custom
     ? tiers.map((tier) => ({
@@ -158,7 +157,14 @@ export function RankedList({
                         </span>
                       )}
                     </span>
-                    <button id={"entry-" + id} className="entry" onClick={() => show(id)}>
+                    <button
+                      id={"entry-" + id}
+                      className="entry"
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && event.repeat) event.preventDefault();
+                      }}
+                      onClick={() => show(id)}
+                    >
                       {!compact && <Poster t={item} />}
                       <span>
                         <em>
@@ -205,11 +211,14 @@ export function RankedList({
                         value={item.tier}
                         aria-label={"Priority for " + item.title}
                         onChange={(e) =>
-                          reorder({
-                            action: "tier",
-                            key: id,
-                            tier: e.target.value as Item["tier"],
-                          })
+                          reorder(
+                            {
+                              action: "tier",
+                              key: id,
+                              tier: e.target.value as Item["tier"],
+                            },
+                            "select",
+                          )
                         }
                       >
                         {tiers.map((tier) => (
@@ -221,8 +230,17 @@ export function RankedList({
                           <button
                             key={by}
                             aria-label={"Move " + item.title + (by < 0 ? " up" : " down")}
-                            disabled={busy || filtered || !group[position + by]}
-                            onClick={() => reorder({ action: "move", key: id, by })}
+                            disabled={(busy && moving !== id) || filtered || !group[position + by]}
+                            onClick={(event) =>
+                              reorder(
+                                { action: "move", key: id, by },
+                                event.detail === 0
+                                  ? by === 1
+                                    ? "button:last-child"
+                                    : "button:first-of-type"
+                                  : undefined,
+                              )
+                            }
                           >
                             {by < 0 ? "↑" : "↓"}
                           </button>

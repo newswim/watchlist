@@ -49,5 +49,12 @@ Users SHALL be able to achieve the same placement with keyboard and single-point
 #### Scenario: Optimistic order
 
 - **WHEN** a drag, arrow or priority change is awaiting confirmation
-- **THEN** show the new order immediately, indicate saving and prevent a second move
+- **THEN** show the new order immediately, indicate saving and allow only one write at a time
 - **AND** return to the latest confirmed snapshot on rejection and warn before leaving where supported
+
+#### Scenario: Repeated arrow moves
+
+- **WHEN** a user activates a move button repeatedly while an earlier arrow move is saving
+- **THEN** apply each step to the same title immediately, keeping keyboard focus on the active arrow until its boundary
+- **AND** combine outstanding steps into the latest destination after confirmation, skipping redundant writes and stopping on rejection
+- **AND** leave unrelated titles locked during the save and avoid moving focus to the priority menu after a drag

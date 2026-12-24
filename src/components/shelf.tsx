@@ -27,7 +27,7 @@ export function Shelf({ api }: { api: API }) {
       return false;
     }
   });
-  const { state, error, busy, view, show, save, close, load, warn } = useWatchlist(api);
+  const { state, error, busy, moving, view, show, save, close, load, warn } = useWatchlist(api);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -345,6 +345,7 @@ export function Shelf({ api }: { api: API }) {
                   </p>
                 )}
                 <RankedList
+                  moving={moving}
                   version={state.version}
                   blocked={!!view}
                   visible={visible}
