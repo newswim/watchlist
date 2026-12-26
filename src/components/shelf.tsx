@@ -7,7 +7,7 @@ import { Transfer } from "./transfer";
 import { MetadataContext } from "./metadata";
 import type { API } from "@/lib/api";
 import { useLayoutEffect, useRef, useState } from "react";
-import { inQueue, type Item, type Service, tiers, key, matches } from "@/lib/model";
+import { inQueue, type Item, type Service, tiers, key, matches, viewingLog } from "@/lib/model";
 import { useWatchlist } from "@/hooks/use-watchlist";
 import { useOffers } from "@/hooks/use-offers";
 import { Logo, ThemeToggle } from "./appearance";
@@ -62,7 +62,19 @@ export function Shelf({ api }: { api: API }) {
   const undo =
     recent &&
     watched.find(
-      (i) => key(i) === key(recent) && i.watchedOn === recent.watchedOn && i.note === recent.note,
+      (i) =>
+        key(i) === key(recent) &&
+        i.note === recent.note &&
+        viewingLog(i).length === 1 &&
+        viewingLog(i).every((v) => {
+          const original = viewingLog(recent)[0];
+          return (
+            original?.id === v.id &&
+            original.date === v.date &&
+            original.stars === v.stars &&
+            original.reflection === v.reflection
+          );
+        }),
     );
   const undoButton = useRef<HTMLButtonElement>(null);
   const restored = useRef<string | null>(null);
@@ -403,6 +415,7 @@ export function Shelf({ api }: { api: API }) {
             )}
             {selected ? (
               <Detail
+                historyQuery={history ? historyQuery : ""}
                 key={key(selected)}
                 item={selected}
                 saving={busy}

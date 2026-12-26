@@ -1,10 +1,22 @@
+import { ViewingOptions } from "./viewing-options";
+import { ViewingPicker, ViewingReview } from "./viewing-review";
 import { DetailPoster } from "./detail-poster";
 import { Modal } from "./modal";
 import { Scores } from "./scores";
 import { Metadata } from "./metadata";
 import type { Editor } from "@/hooks/use-watchlist";
 import { useRef, useState } from "react";
-import { inQueue, key, labels, type Item, type Availability } from "@/lib/model";
+import {
+  inQueue,
+  key,
+  viewingLog,
+  matchingViewing,
+  updateViewing,
+  type Feedback,
+  type Command,
+  type Item,
+  type Availability,
+} from "@/lib/model";
 
 function goTo(id: string) {
   const target = document.getElementById(id);
@@ -13,6 +25,7 @@ function goTo(id: string) {
 }
 
 export function Detail({
+  historyQuery,
   item,
   saving,
   renderAlert,
@@ -28,6 +41,7 @@ export function Detail({
   token,
   connect,
 }: Editor & {
+  historyQuery: string;
   item: Item;
   saving: boolean;
   renderAlert: (shortcut?: React.ReactNode) => React.ReactNode;
@@ -46,26 +60,59 @@ export function Detail({
   const [sourceDraft, setSource] = useState<string>();
   const source = sourceDraft ?? item.source ?? "";
   const active = inQueue(item);
+  const log = viewingLog(item);
+  const [selected, setSelected] = useState<string | undefined>(
+    () => matchingViewing(item, historyQuery)?.id,
+  );
+  const current = log.find((v) => v.id === selected);
+  const [newId] = useState(() => crypto.randomUUID());
+  const [startedActive] = useState(active);
+  const adding = !active && !selected && !startedActive;
+  const missing = startedActive !== active || (!!selected && !current);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const original: Feedback = {
+    stars: current?.stars ?? null,
+    reflection: current?.reflection ?? "",
+  };
+  const [feedback, setFeedback] = useState<{ original: Feedback; value: Feedback }>();
+  const review = feedback?.value ?? original;
+  const changedReview =
+    review.stars !== original.stars || review.reflection !== original.reflection;
+  const reviewConflict =
+    changedReview &&
+    feedback &&
+    (feedback.original.stars !== original.stars ||
+      feedback.original.reflection !== original.reflection);
+  const editor = (
+    <ViewingReview
+      value={review}
+      update={(value) => setFeedback({ original: feedback?.original ?? original, value })}
+    />
+  );
   const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
   const [attempt, setAttempt] = useState<"mark" | "save" | "restore" | "remove">();
   const field = useRef<HTMLInputElement>(null);
   const [incomplete, setIncomplete] = useState(false);
   // Untouched fields follow the latest snapshot, including a conflict response.
-  const savedDate = active ? today : (item.watchedOn ?? "");
+  const savedDate = current ? (current.date ?? "") : today;
   const [draft, setDraft] = useState<{ original: string; value: string }>();
   const date = draft?.value ?? savedDate;
   const conflict = draft && draft.original !== savedDate && date !== savedDate;
   const future = date > today;
-  const blocked = future || !!conflict;
+  const blocked = future || !!conflict || !!reviewConflict || missing;
   const [remove, setRemove] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const [confirmWatch, setConfirmWatch] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState<"title" | "viewing">();
   const dateEdited = incomplete || date !== savedDate;
-  const dirty = note !== item.note || source !== (item.source ?? "") || dateEdited;
+  const dirty =
+    note !== item.note || source !== (item.source ?? "") || dateEdited || changedReview || adding;
 
-  const saveLabel = active && dateEdited ? "Save note and source" : "Save changes";
+  const saveLabel = adding
+    ? "Save viewing"
+    : active && dateEdited
+      ? "Save note and source"
+      : "Save changes";
   const dateTarget = { label: "Watched on", id: "detail-field" };
   const markTarget =
     blocked || incomplete ? dateTarget : { label: "Mark watched", id: "detail-mark" };
@@ -75,13 +122,42 @@ export function Detail({
       !active && (blocked || incomplete)
         ? dateTarget
         : { label: saveLabel, id: "detail-saveButton" },
-    restore: active ? dateTarget : { label: "Mark unwatched", id: "detail-restore" },
+    restore: active
+      ? dateTarget
+      : { label: log.length > 1 ? "Remove viewing" : "Mark unwatched", id: "detail-restore" },
     remove: { label: "Confirm removal", id: "detail-removal" },
   };
   const target = attempt && actions[attempt];
 
+  function chooseViewing(id?: string) {
+    setSelected(id);
+    setDraft(undefined);
+    setFeedback(undefined);
+    setIncomplete(false);
+    setAttempt(undefined);
+    setRemove(false);
+    field.current?.focus();
+  }
+
+  async function restore() {
+    if (!current) return;
+    setAttempt("restore");
+    const command: Command = {
+      action: "restore",
+      key: key(item),
+      source,
+      note,
+      viewingId: current.id,
+    };
+    if (await save(command)) {
+      if (log.length === 1) onRestore();
+      else onSaved(updateViewing(item, command));
+      close();
+    }
+  }
+
   function dismiss() {
-    if (dirty) setConfirmDiscard(true);
+    if (dirty) setConfirmDiscard("title");
     else close();
   }
 
@@ -99,9 +175,19 @@ export function Detail({
     }
     setAttempt(active ? "mark" : "save");
     const watchedOn = input.value || null;
-    if (await save({ action: "watch", key: key(item), date: watchedOn, source, note })) {
-      if (active) onWatched({ ...item, note, watchedOn });
-      else onSaved({ ...item, source, note });
+    const command: Command = {
+      action: "watch",
+      key: key(item),
+      date: watchedOn,
+      source,
+      note,
+      review: { ...review, id: current?.id ?? newId },
+      append: adding,
+    };
+    if (await save(command)) {
+      const updated = updateViewing(item, command);
+      if (active) onWatched(updated);
+      else onSaved(updated);
       close();
     }
   }
@@ -126,61 +212,31 @@ export function Detail({
           </div>
           {item.overview && <p className="synopsis">{item.overview}</p>}
         </div>
-        <div className="viewing-options">
-          <h3>Where to watch {country}</h3>
-          {!country
-            ? "Set your country in Services."
-            : availability === null
-              ? "Unverified"
-              : !availability
-                ? "Checking…"
-                : !availability.offers.length
-                  ? "No listings found"
-                  : Object.entries(labels).map(([mode, label]) => {
-                      const group = availability.offers.filter((o) => o.mode === mode);
-                      return (
-                        group.length > 0 && (
-                          <p key={mode}>
-                            <b>{label}</b> ·{" "}
-                            {group
-                              .map(
-                                (o) =>
-                                  o.name +
-                                  (mode === "flatrate" && services.includes(o.id) ? " ✓" : ""),
-                              )
-                              .join(", ")}
-                          </p>
-                        )
-                      );
-                    })}
-          {country && (
-            <>
-              <p>
-                <small>
-                  JustWatch ·{" "}
-                  {availability &&
-                    "Checked " + new Date(availability.checked).toLocaleString() + " · "}
-                  Plans {item.type === "tv" ? "and available seasons " : ""}can vary.
-                </small>
-              </p>
-              {availability?.link && (
-                <a href={availability.link} target="_blank" rel="noreferrer">
-                  Viewing guide ↗
-                </a>
-              )}
-              <button
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  await refresh();
-                  setBusy(false);
-                }}
-              >
-                {busy ? "Checking…" : "Refresh listings"}
-              </button>
-            </>
-          )}
-        </div>
+        <ViewingOptions
+          country={country}
+          services={services}
+          availability={availability}
+          series={item.type === "tv"}
+          collapse={!active}
+          refresh={refresh}
+        />
+        {missing && (
+          <p role="alert">
+            Viewing history changed elsewhere. Close and reopen the title to see the current
+            history.
+          </p>
+        )}
+        {!active && !missing && (
+          <ViewingPicker
+            log={log}
+            selected={selected}
+            locked={dateEdited || changedReview}
+            choose={(id) => {
+              if (adding && (changedReview || dateEdited)) setConfirmDiscard("viewing");
+              else chooseViewing(id);
+            }}
+          />
+        )}
         <div className="watch-actions">
           <label>
             Watched on (optional)
@@ -212,20 +268,18 @@ export function Detail({
             >
               Mark watched
             </button>
-          ) : (
+          ) : current ? (
             <button
               id="detail-restore"
-              onClick={async () => {
-                setAttempt("restore");
-                if (await save({ action: "restore", key: key(item), source, note })) {
-                  onRestore();
-                  close();
-                }
+              disabled={dateEdited || changedReview}
+              onClick={() => {
+                if (log.length > 1 || current.stars || current.reflection) setConfirmDelete(true);
+                else void restore();
               }}
             >
-              Mark unwatched
+              {log.length > 1 ? "Remove viewing" : "Mark unwatched"}
             </button>
-          )}
+          ) : null}
           {(incomplete || future) && (
             <small role="alert" id="date-error">
               {future
@@ -253,6 +307,18 @@ export function Detail({
             </div>
           )}
         </div>
+        {!active && !missing && editor}
+        {reviewConflict && (
+          <div className="review-conflict">
+            <p role="alert">
+              This viewing changed elsewhere. Saved rating: {original.stars ?? "None"}. Saved note:{" "}
+              {original.reflection || "None"}
+            </p>
+            <button onClick={() => setFeedback(undefined)}>Use saved review</button>
+            <button onClick={() => setFeedback({ original, value: review })}>Keep my review</button>
+          </div>
+        )}
+        {!active && <h3>Title notes</h3>}
         <label>
           Recommended by (optional)
           <input
@@ -268,6 +334,12 @@ export function Detail({
           <textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
         </label>
         {item.note !== note && <small>Saved note · {item.note || "None"}</small>}
+        {active && changedReview && (
+          <div className="date-guidance">
+            <small>Finish marking watched to save your review.</small>
+            <button onClick={() => setFeedback(undefined)}>Discard review</button>
+          </div>
+        )}
         {active && dateEdited && (
           <div className="date-guidance">
             <small id="date-scope">
@@ -282,26 +354,33 @@ export function Detail({
             </button>
           </div>
         )}
-        <div className="actions">
-          <button
-            id="detail-saveButton"
-            aria-describedby={active && dateEdited ? "date-scope" : undefined}
-            className="primary"
-            disabled={!active && blocked}
-            onClick={
-              active
-                ? async () => {
-                    setAttempt("save");
-                    if (await save({ action: "edit", key: key(item), source, note })) {
-                      onSaved({ ...item, source, note });
-                      close();
+        {remove && !active && (
+          <p role="alert">
+            Removing this title also deletes all of its viewings, ratings and notes.
+          </p>
+        )}
+        <div className={active ? "actions" : "viewing-actions"}>
+          <div className={!active && dirty ? "pending-save" : undefined}>
+            <button
+              id="detail-saveButton"
+              aria-describedby={active && dateEdited ? "date-scope" : undefined}
+              className="primary"
+              disabled={missing || (!active && blocked) || (active && changedReview)}
+              onClick={
+                active
+                  ? async () => {
+                      setAttempt("save");
+                      if (await save({ action: "edit", key: key(item), source, note })) {
+                        onSaved({ ...item, source, note });
+                        close();
+                      }
                     }
-                  }
-                : () => saveWatched()
-            }
-          >
-            {saveLabel}
-          </button>
+                  : () => saveWatched()
+              }
+            >
+              {saveLabel}
+            </button>
+          </div>
           <button
             id="detail-removal"
             onClick={async () => {
@@ -310,7 +389,7 @@ export function Detail({
               if (await save({ action: "remove", key: key(item) })) close();
             }}
           >
-            {remove ? "Confirm removal" : "Remove"}
+            {remove ? "Confirm removal" : active ? "Remove" : "Remove title"}
           </button>
         </div>
       </Modal>
@@ -320,6 +399,7 @@ export function Detail({
             Move <strong>{item.title}</strong> from your queue to Watched
             {date ? " on " + new Date(date + "T00:00:00").toLocaleDateString() : " without a date"}?
           </p>
+          {editor}
           <div className="actions">
             <button data-initial-focus onClick={() => setConfirmWatch(false)}>
               Cancel
@@ -337,20 +417,58 @@ export function Detail({
           </div>
         </Modal>
       )}
-      {confirmDiscard && (
-        <Modal title="Discard changes?" busy={false} close={() => setConfirmDiscard(false)}>
+      {confirmDelete && current && (
+        <Modal title="Remove this viewing?" busy={saving} close={() => setConfirmDelete(false)}>
           <p>
-            Your changes to <strong>{item.title}</strong> haven’t been saved.
+            Remove the viewing of <strong>{item.title}</strong>{" "}
+            {current.date ? "on " + current.date : "without a date"} and its rating and post-watch
+            note?{" "}
+            {log.length === 1
+              ? "The title will return to your queue."
+              : "Other viewings will stay in Watched."}
           </p>
           <div className="actions">
-            <button className="primary" data-initial-focus onClick={() => setConfirmDiscard(false)}>
+            <button data-initial-focus onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                setConfirmDelete(false);
+                void restore();
+              }}
+            >
+              Confirm removal
+            </button>
+          </div>
+        </Modal>
+      )}
+      {confirmDiscard && (
+        <Modal title="Discard changes?" busy={false} close={() => setConfirmDiscard(undefined)}>
+          <p>
+            {confirmDiscard === "viewing" ? (
+              "Discard the new rating, date and post-watch note?"
+            ) : (
+              <>
+                Your changes to <strong>{item.title}</strong> haven’t been saved.
+              </>
+            )}
+          </p>
+          <div className="actions">
+            <button
+              className="primary"
+              data-initial-focus
+              onClick={() => setConfirmDiscard(undefined)}
+            >
               Keep editing
             </button>
             <button
               onClick={(event) => {
                 // Unwind the top dialog first so the detail dialog can restore its opener.
                 event.currentTarget.closest("dialog")?.close();
-                close();
+                if (confirmDiscard === "viewing") {
+                  setConfirmDiscard(undefined);
+                  chooseViewing(log[0]?.id);
+                } else close();
               }}
             >
               Discard

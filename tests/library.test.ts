@@ -114,3 +114,46 @@ test("classification follows country and format, prioritizing theaters and hidin
   assert.equal(details(data, "movie", "GB").score, 7.85);
   assert.equal(details({ ...data, vote_count: 0 }, "movie", "US").score, undefined);
 });
+
+test("legacy unknown dates and private reviews survive rewatch, edit and removal", () => {
+  const legacy = { ...film, watchedOn: null, source: "Riley" };
+  const doc = { ...empty.document, items: [legacy] };
+  const watch = {
+    action: "watch",
+    key: key(film),
+    note: film.note,
+    date: "2025-01-01",
+    append: true,
+    review: { id: "again", stars: 4, reflection: "Sound design" },
+  } as const;
+  for (const stars of [0, 6, 2.5]) {
+    assert.equal(
+      command.safeParse({ ...watch, review: { ...watch.review, stars } }).success,
+      false,
+    );
+  }
+  const repeated = change(doc, watch);
+  assert.equal(change(repeated, watch), repeated);
+  assert.equal(repeated.items[0].viewings?.length, 2);
+  assert.equal(repeated.items[0].viewings?.[1].date, null);
+  const edited = change(repeated, {
+    ...watch,
+    append: false,
+    review: { id: "legacy", stars: 5, reflection: "Revelation" },
+  });
+  const saved = snapshot.parse({ document: edited, version: 2 }).document;
+  assert.equal(saved.items[0].viewings?.[0].stars, 4);
+  assert.equal(saved.items[0].viewings?.[1].stars, 5);
+  const csv = exportFilms(saved.items, true);
+  assert.equal(parseCSV(csv).length, 1);
+  assert.doesNotMatch(csv, /secret|Sound design|Revelation|Riley|rating|stars/i);
+  const restore = { action: "restore", key: key(film), note: film.note } as const;
+  assert.equal(change(saved, restore), saved);
+  const one = change(saved, { ...restore, viewingId: "again" });
+  assert.equal(one.items[0].viewings?.[0].stars, 5);
+  const last = change(one, { ...restore, viewingId: "legacy" }).items[0];
+  assert.ok(inQueue(last));
+  assert.equal(last.source, "Riley");
+  assert.equal(last.tier, "High");
+  assert.equal(last.note, film.note);
+});

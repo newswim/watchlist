@@ -32,7 +32,7 @@ export class Watchlists extends Ctx.Service<
       const current = yield* read;
       if (version !== current.version) return yield* new Conflict({ current });
       const document = change(current.document, command);
-      if (command.action === "place" && document === current.document)
+      if (["place", "watch", "restore"].includes(command.action) && document === current.document)
         return yield* new Conflict({ current });
       const row = { document, version: version + 1 };
       const write = version

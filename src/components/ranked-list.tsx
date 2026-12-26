@@ -159,52 +159,58 @@ export function RankedList({
                     </span>
                     <button
                       id={"entry-" + id}
-                      className="entry"
+                      className={country ? "entry with-listing" : "entry"}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" && event.repeat) event.preventDefault();
                       }}
                       onClick={() => show(id)}
                     >
-                      {!compact && <Poster t={item} />}
-                      <span>
-                        <em>
-                          <Metadata title={item} />
-                        </em>
-                        <strong>{item.title}</strong>
-                        {sort === "Date added" && (
-                          <small>
-                            {item.addedAt != null
-                              ? "Added " + new Date(item.addedAt).toLocaleDateString()
-                              : "Date added unknown"}
-                          </small>
-                        )}
-                        <Recommendation item={item} query={query} compact={compact} />
+                      <span className="entry-main">
+                        {!compact && <Poster t={item} />}
+                        <span>
+                          <em>
+                            <Metadata title={item} />
+                          </em>
+                          <strong>{item.title}</strong>
+                          {sort === "Date added" && (
+                            <small>
+                              {item.addedAt != null
+                                ? "Added " + new Date(item.addedAt).toLocaleDateString()
+                                : "Date added unknown"}
+                            </small>
+                          )}
+                          <Recommendation item={item} query={query} compact={compact} />
+                        </span>
                       </span>
-                    </button>
-                    <button
-                      className={"offer " + (match ? "yes" : "")}
-                      onClick={() => show(country ? id : "services")}
-                    >
-                      {!country ? (
-                        "Set country"
-                      ) : availability === null ? (
-                        "Unverified"
-                      ) : !availability ? (
-                        "Checking…"
-                      ) : offer ? (
-                        <>
-                          {offer.name}
-                          <small>
-                            {match && offer.mode === "flatrate" ? "Included" : labels[offer.mode]}
-                            {availability.offers.length > 1
-                              ? " · +" + (availability.offers.length - 1)
-                              : ""}
-                          </small>
-                        </>
-                      ) : (
-                        "No listings found"
+                      {country && (
+                        <span className={"offer " + (match ? "yes" : "")}>
+                          {availability === null ? (
+                            "Unverified"
+                          ) : !availability ? (
+                            "Checking…"
+                          ) : offer ? (
+                            <>
+                              {offer.name}
+                              <small>
+                                {match && offer.mode === "flatrate"
+                                  ? "Included"
+                                  : labels[offer.mode]}
+                                {availability.offers.length > 1
+                                  ? " · +" + (availability.offers.length - 1)
+                                  : ""}
+                              </small>
+                            </>
+                          ) : (
+                            "No listings found"
+                          )}
+                        </span>
                       )}
                     </button>
+                    {!country && (
+                      <button className="offer" onClick={() => show("services")}>
+                        Set country
+                      </button>
+                    )}
                     <div className="controls">
                       <Select
                         disabled={busy}

@@ -65,7 +65,9 @@ Moves appear immediately while saving. A rejected move returns to the latest con
 
 ## V1.3.1 · Personal ratings and viewing history
 
-Add personal ratings and post-watch notes, then support repeat viewings with separate dates. Keep personal ratings distinct from audience scores.
+Watchlist 1.3.1 adds one-to-five-star ratings, searchable post-watch notes and independent viewing records for films and series. The [UX review](docs/quality/2026-12-26-v1.3.1.md) scored 85/100. The [retest](docs/quality/2026-12-26-v1.3.1-retest.md) scored 86.75/100 after keeping Save visible during edits, removing stale ratings from the selector and combining each queue title and listing into one button. MDBList scores load on open to conserve user quota.
+
+- [ ] Before launch, share the deployed homepage in a messaging app and verify the Watchlist cinema card appears without sign-in or private list content.
 
 ### Later library ideas
 

@@ -3,9 +3,32 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/newsreader";
 import "./globals.css";
 
+const title = "Watchlist";
+const description =
+  "Rank movies and TV shows, find where to stream them, and remember what you watched.";
+const preview = {
+  url: "https://mywatchlist.cool/watchlist.png",
+  width: 1200,
+  height: 630,
+  alt: "Watchlist — What to watch. Where to stream. A cinema marquee under a crescent moon.",
+};
+
 export const metadata: Metadata = {
-  title: "Watchlist",
-  description: "Your personal movie and TV queue.",
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    url: "https://mywatchlist.cool/",
+    title,
+    description,
+    images: [preview],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [preview],
+  },
 };
 
 export const viewport: Viewport = { colorScheme: "light dark" };

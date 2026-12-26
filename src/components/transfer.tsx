@@ -76,7 +76,8 @@ export function Transfer({
   return (
     <div className="transfer">
       <p>
-        Movies only. Notes stay private. Import checks film IDs or title and year against{" "}
+        Movies only. One row per title using the last logged date. Ratings and notes stay private.
+        Import checks film IDs or title and year against{" "}
         {api.client ? "TMDB" : "the sample catalog"}. Existing entries are skipped. Up to 1,000 rows
         and 2 MB per file.
       </p>

@@ -124,7 +124,8 @@ export function previewSave(version: number, c: Command) {
     const state = read();
     if (state.version !== version) return { conflict: true, state };
     const document = change(state.document, c);
-    if (c.action === "place" && document === state.document) return { conflict: true, state };
+    if (["place", "watch", "restore"].includes(c.action) && document === state.document)
+      return { conflict: true, state };
     const next = { version: version + 1, document };
     localStorage.setItem(previewKey, JSON.stringify(next));
     return { conflict: false, state: next };

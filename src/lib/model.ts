@@ -19,6 +19,14 @@ export const title = z.object({
 
 const watchedOn = z.iso.date().nullable();
 
+const viewingId = z.string().min(1).max(64);
+const feedback = z.object({ stars: z.int().min(1).max(5).nullable(), reflection: text });
+const viewing = feedback.extend({ id: viewingId, date: watchedOn });
+
+export type Viewing = z.infer<typeof viewing>;
+
+export type Feedback = z.infer<typeof feedback>;
+
 const source = z.string().trim().max(150).optional();
 
 const item = title.extend({
@@ -27,6 +35,7 @@ const item = title.extend({
   note: text,
   tier,
   watchedOn: watchedOn.optional(),
+  viewings: z.array(viewing).optional(),
 });
 
 const importedFilm = title.extend({ type: z.literal("movie"), watchedOn: watchedOn.optional() });
@@ -34,6 +43,19 @@ const importedFilm = title.extend({ type: z.literal("movie"), watchedOn: watched
 export type ImportedFilm = z.infer<typeof importedFilm>;
 
 export const inQueue = (i: Item) => i.watchedOn === undefined;
+
+export function viewingLog(item: Item): Viewing[] {
+  if (item.watchedOn === undefined) return [];
+  return item.viewings?.length
+    ? item.viewings
+    : [{ id: "legacy", date: item.watchedOn, stars: null, reflection: "" }];
+}
+
+export function matchingViewing(item: Item, query: string) {
+  const term = query.trim().toLowerCase();
+  const log = viewingLog(item);
+  return log.find((v) => v.reflection.toLowerCase().includes(term)) ?? log[0];
+}
 
 export const region = z.string().regex(/^[A-Z]{2}$/);
 
@@ -45,8 +67,22 @@ export const list = z.object({
 
 export const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), title, note: text, source }),
-  z.object({ action: z.literal("watch"), key: text, date: watchedOn, note: text, source }),
-  z.object({ action: z.literal("restore"), key: text, note: text, source }),
+  z.object({
+    action: z.literal("watch"),
+    key: text,
+    date: watchedOn,
+    note: text,
+    source,
+    review: feedback.extend({ id: viewingId }).optional(),
+    append: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("restore"),
+    key: text,
+    note: text,
+    source,
+    viewingId: viewingId.optional(),
+  }),
   z.object({ action: z.literal("import"), films: z.array(importedFilm).min(1).max(1000) }),
   z.object({ action: z.literal("edit"), key: text, note: text, source }),
   z.object({ action: z.literal("place"), key: text, tier, before: text.nullable() }),
@@ -87,6 +123,37 @@ export const empty: Snapshot = {
 
 export const key = (t: Title) => t.type + "-" + t.id;
 
+export function updateViewing(
+  target: Item,
+  c: Extract<Command, { action: "watch" | "restore" }>,
+): Item {
+  const log = viewingLog(target);
+  let viewings: Viewing[];
+  if (c.action === "restore") {
+    if (!c.viewingId && log.length !== 1) return target;
+    viewings = log.filter((v) => v.id !== (c.viewingId ?? log[0].id));
+    if (viewings.length === log.length) return target;
+  } else {
+    const review = c.review ?? log[0] ?? { id: "legacy", stars: null, reflection: "" };
+    const record = { ...review, date: c.date };
+    const index = log.findIndex((v) => v.id === record.id);
+    if (c.append || !log.length) {
+      if (index >= 0 || (c.append && !log.length)) return target;
+      viewings = [record, ...log];
+    } else {
+      if (index < 0) return target;
+      viewings = log.with(index, record);
+    }
+  }
+  return {
+    ...target,
+    source: c.source ?? target.source,
+    note: c.note,
+    watchedOn: viewings[0]?.date,
+    viewings: viewings.length ? viewings : undefined,
+  };
+}
+
 export function change(doc: List, c: Command, now = Date.now()): List {
   const { items } = doc;
   if (c.action === "preferences") return { ...doc, country: c.country, services: c.services };
@@ -115,12 +182,8 @@ export function change(doc: List, c: Command, now = Date.now()): List {
   switch (c.action) {
     case "watch":
     case "restore": {
-      const updated = {
-        ...target,
-        source: c.source ?? target.source,
-        note: c.note,
-        watchedOn: c.action === "watch" ? c.date : undefined,
-      };
+      const updated = updateViewing(target, c);
+      if (updated === target) return doc;
       return { ...doc, items: items.map((i) => (i === target ? updated : i)) };
     }
     case "remove":
@@ -164,7 +227,9 @@ export function change(doc: List, c: Command, now = Date.now()): List {
 }
 
 export const matches = (i: Item, q: string) =>
-  [i.title, i.note, i.source ?? ""].some((s) => s.toLowerCase().includes(q.trim().toLowerCase()));
+  [i.title, i.note, i.source ?? "", ...viewingLog(i).map((v) => v.reflection)].some((s) =>
+    s.toLowerCase().includes(q.trim().toLowerCase()),
+  );
 
 export const labels = {
   flatrate: "Subscription",

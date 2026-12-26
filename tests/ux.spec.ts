@@ -817,6 +817,10 @@ test("details reflow with enlarged text and long titles", async ({ page }, info)
 test("detail posters expand on demand without losing drafts or covering ratings", async ({
   page,
 }, info) => {
+  let scoreRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/mdblist")) scoreRequests++;
+  });
   let large = 0;
   await page.route("**/_next/image**", (r) => {
     if (decodeURIComponent(r.request().url()).includes("w780")) large++;
@@ -856,7 +860,14 @@ test("detail posters expand on demand without losing drafts or covering ratings"
       ],
     },
   }));
-  await page.locator(".entry").click();
+  const entry = page.locator("article .entry");
+  await entry.hover();
+  await entry.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("article select")).toBeFocused();
+  expect(scoreRequests).toBe(0);
+  await entry.locator(".offer").click();
+  await expect.poll(() => scoreRequests).toBe(1);
   const detail = page.locator("dialog.title-detail").first();
   await expect(detail.locator(".genre-chips span")).toHaveText(["Comedy", "Drama", "Romance"]);
   await expect(page.getByRole("link", { name: "Rotten Tomatoes 100%" })).toBeVisible();

@@ -12,7 +12,12 @@ export function Release() {
       {open && (
         <Modal title="Changelog" busy={false} close={() => setOpen(false)}>
           <div className="changes">
-            <h3>v{version} · Drag to reorder</h3>
+            <h3>v{version} · Your viewing history</h3>
+            <p>
+              Rate a movie or series and write a private note for each viewing. Open a title in
+              Watched to log another viewing or revisit an earlier one.
+            </p>
+            <h3>v1.3.0 · Drag to reorder</h3>
             <p>
               In the full My priorities view, drag the dotted handle to move a title within or
               between priority groups. The new order appears immediately while it saves. You can
